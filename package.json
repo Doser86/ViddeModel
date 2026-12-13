@@ -1,0 +1,87 @@
+{
+  "name": "nordmodel",
+  "version": "0.1.0",
+  "description": "NordModel – 3D-viser for IFC, STL, OBJ, glTF og 3MF, helt offline (med valgfri kobling til MTN-reg)",
+  "author": "Doser86 <Doser86@users.noreply.github.com>",
+  "license": "MIT",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "wasm": "node scripts/kopier-wasm.cjs",
+    "dev": "node scripts/kopier-wasm.cjs && vite",
+    "build": "node scripts/kopier-wasm.cjs && vite build",
+    "start": "electron ."
+  },
+  "build": {
+    "appId": "com.hoveautomasjon.nordmodel",
+    "productName": "NordModel",
+    "files": [
+      "dist/**",
+      "electron/**"
+    ],
+    "linux": {
+      "target": [
+        "deb",
+        "AppImage"
+      ],
+      "category": "Graphics",
+      "maintainer": "Doser86 <Doser86@users.noreply.github.com>",
+      "icon": "build/icons"
+    },
+    "directories": {
+      "output": "release"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "ifc"
+        ],
+        "name": "IFC-modell",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "stl",
+          "obj",
+          "glb",
+          "gltf",
+          "3mf"
+        ],
+        "name": "3D-modell",
+        "role": "Viewer"
+      }
+    ]
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0",
+    "web-ifc": "0.0.78",
+    "@fontsource-variable/manrope": "5.2.8"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "@types/three": "^0.187.0"
+  }
+}

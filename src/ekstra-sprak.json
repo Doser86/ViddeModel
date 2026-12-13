@@ -1,0 +1,114 @@
+{
+ "Logg inn med samme e-post og passord som i MTN-reg-portalen. PC-en blir koblet til portalen, og koblingen kan fjernes i portalen under Min profil.": {
+  "en": "Sign in with the same email and password as in the MTN-reg portal. This PC will be connected to the portal, and the connection can be removed in the portal under My profile.",
+  "sv": "Logga in med samma e-post och lösenord som i MTN-reg-portalen. Datorn kopplas till portalen, och kopplingen kan tas bort i portalen under Min profil.",
+  "da": "Log ind med samme e-mail og adgangskode som i MTN-reg-portalen. Pc'en bliver koblet til portalen, og koblingen kan fjernes i portalen under Min profil.",
+  "de": "Melden Sie sich mit derselben E-Mail und demselben Passwort wie im MTN-reg-Portal an. Der PC wird mit dem Portal verbunden, und die Verbindung kann im Portal unter Mein Profil entfernt werden.",
+  "pl": "Zaloguj się tym samym e-mailem i hasłem co w portalu MTN-reg. Komputer zostanie połączony z portalem, a połączenie można usunąć w portalu w sekcji Mój profil."
+ },
+ "Velg": {
+  "en": "Choose",
+  "sv": "Välj",
+  "da": "Vælg",
+  "de": "Wählen",
+  "pl": "Wybierz"
+ },
+ "E-post": {
+  "en": "Email",
+  "sv": "E-post",
+  "da": "E-mail",
+  "de": "E-Mail",
+  "pl": "E-mail"
+ },
+ "Passord": {
+  "en": "Password",
+  "sv": "Lösenord",
+  "da": "Adgangskode",
+  "de": "Passwort",
+  "pl": "Hasło"
+ },
+ "Logger inn …": {
+  "en": "Signing in …",
+  "sv": "Loggar in …",
+  "da": "Logger ind …",
+  "de": "Anmeldung …",
+  "pl": "Logowanie …"
+ },
+ "Logg inn": {
+  "en": "Sign in",
+  "sv": "Logga in",
+  "da": "Log ind",
+  "de": "Anmelden",
+  "pl": "Zaloguj się"
+ },
+ "Logg ut": {
+  "en": "Sign out",
+  "sv": "Logga ut",
+  "da": "Log ud",
+  "de": "Abmelden",
+  "pl": "Wyloguj się"
+ },
+ "Lukk": {
+  "en": "Close",
+  "sv": "Stäng",
+  "da": "Luk",
+  "de": "Schließen",
+  "pl": "Zamknij"
+ },
+ "Utviklet av": {
+  "en": "Developed by",
+  "sv": "Utvecklat av",
+  "da": "Udviklet af",
+  "de": "Entwickelt von",
+  "pl": "Opracowane przez"
+ },
+ "Avbryt": {
+  "en": "Cancel",
+  "sv": "Avbryt",
+  "da": "Annuller",
+  "de": "Abbrechen",
+  "pl": "Anuluj"
+ },
+ "Du har tilgang til flere kunder. Velg hvilken NordModel skal kobles til:": {
+  "en": "You have access to several customers. Choose which one NordModel should connect to:",
+  "sv": "Du har åtkomst till flera kunder. Välj vilken NordModel ska kopplas till:",
+  "da": "Du har adgang til flere kunder. Vælg hvilken NordModel skal kobles til:",
+  "de": "Sie haben Zugriff auf mehrere Kunden. Wählen Sie, mit welchem NordModel verbunden werden soll:",
+  "pl": "Masz dostęp do kilku klientów. Wybierz, z którym NordModel ma się połączyć:"
+ },
+ "Åpne modell": {
+  "en": "Open model",
+  "sv": "Öppna modell",
+  "da": "Åbn model",
+  "de": "Modell öffnen",
+  "pl": "Otwórz model"
+ },
+ "Logg inn med MTN-reg": {
+  "en": "Sign in with MTN-reg",
+  "sv": "Logga in med MTN-reg",
+  "da": "Log ind med MTN-reg",
+  "de": "Mit MTN-reg anmelden",
+  "pl": "Zaloguj się przez MTN-reg"
+ },
+ "Mørkt": {
+  "en": "Dark",
+  "sv": "Mörkt",
+  "da": "Mørkt",
+  "de": "Dunkel",
+  "pl": "Ciemny"
+ },
+ "Lyst": {
+  "en": "Light",
+  "sv": "Ljust",
+  "da": "Lyst",
+  "de": "Hell",
+  "pl": "Jasny"
+ },
+ "3D-viser": {
+  "en": "3D viewer",
+  "sv": "3D-visare",
+  "da": "3D-viser",
+  "de": "3D-Viewer",
+  "pl": "Przeglądarka 3D"
+ }
+}
