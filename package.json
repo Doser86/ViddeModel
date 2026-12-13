@@ -1,6 +1,6 @@
 {
   "name": "nordmodel",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "NordModel – 3D-viser for IFC, STL, OBJ, glTF og 3MF, helt offline (med valgfri kobling til MTN-reg)",
   "author": "Doser86 <Doser86@users.noreply.github.com>",
   "license": "MIT",
