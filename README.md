@@ -9,6 +9,6 @@
 
 Part of the Nord apps (Nordmail, NordPDF, NordPlanner). Free to use.
 
-**Download:** [latest release](https://github.com/Doser86/NordModel/releases/latest)
+**Download:** [latest release](https://github.com/Doser86/NordModel/releases/latest) · **Website:** [doser86.github.io/NordModel](https://doser86.github.io/NordModel/)
 
 Developed by Høve Automasjon & Design. MIT License.
