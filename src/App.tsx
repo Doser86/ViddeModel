@@ -1,4 +1,4 @@
-// NordModel: portalens 3D-viser (Modellviser) i eget vindu. Toppen har innlogging til MTN-reg, språk og tema.
+// ViddeModel: portalens 3D-viser (Modellviser) i eget vindu. Toppen har innlogging til MTN-reg, språk og tema.
 import { useEffect, useRef, useState } from "react";
 import logo from "./logo.png";
 import hoveSort from "./hove-logo-sort.png";
@@ -38,7 +38,7 @@ export function App() {
   const installer = async () => {
     setProg(0);
     try { const r = await nm().update.install();
-      if (r?.how === "opened") alert("Installasjonen er startet. Følg veiledningen, og start NordModel på nytt etterpå.");
+      if (r?.how === "opened") alert("Installasjonen er startet. Følg veiledningen, og start ViddeModel på nytt etterpå.");
       else if (r?.how === "appimage") alert("Den nye versjonen ligger i Nedlastinger. Start den derfra.");
       else if (r?.file) alert("Filen er lastet ned til Nedlastinger. Dobbeltklikk den for å installere.");
       setUpdate(null);
@@ -49,7 +49,7 @@ export function App() {
   return (
     <div className="nm-skall">
       <div className="nm-topp">
-        <img src={logo} alt="" className="nm-logo" /><b>NordModel</b>
+        <img src={logo} alt="" className="nm-logo" /><b>ViddeModel</b>
         <button className="secondary" onClick={aapne}>📂 Åpne modell</button>
         <span className="nm-rom" />
         {innlogget

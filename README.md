@@ -1,4 +1,4 @@
-# NordModel
+# ViddeModel
 
 3D viewer for **IFC, STL, OBJ, glTF/GLB and 3MF** – fully offline, for Windows, Mac and Linux.
 
@@ -7,8 +7,8 @@
 - Section, measure, explode, markup and walk mode
 - Optional: sign in with your **MTN-reg** user to open models from your projects and send quantities to Kalkyle
 
-Part of the Nord apps (Nordmail, NordPDF, NordPlanner). Free to use.
+Part of the Vidde apps (ViddeMail, ViddePDF, ViddePlanner). Free to use. (Formerly called NordModel.)
 
-**Download:** [latest release](https://github.com/Doser86/NordModel/releases/latest) · **Website:** [doser86.github.io/NordModel](https://doser86.github.io/NordModel/)
+**Download:** [latest release](https://github.com/Doser86/ViddeModel/releases/latest) · **Website:** [doser86.github.io/ViddeModel](https://doser86.github.io/ViddeModel/)
 
 Developed by Høve Automasjon & Design. MIT License.

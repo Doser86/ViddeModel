@@ -24,7 +24,7 @@ export function MtnInnlogging({ onInnlogget }: { onInnlogget: () => void }) {
   }
   if (kunder) return (
     <>
-      <p className="mtn-info">Du har tilgang til flere kunder. Velg hvilken NordModel skal kobles til:</p>
+      <p className="mtn-info">Du har tilgang til flere kunder. Velg hvilken ViddeModel skal kobles til:</p>
       {feil && <p className="mtn-feil">{feil}</p>}
       <div className="mtn-liste">
         {kunder.liste.map((k) => <div key={k.kontaktId} className="c-row static"><div style={{ flex: 1, minWidth: 0 }}>{k.kundeNavn}</div><button className="np-knapp" disabled={busy} onClick={() => velg(k)}>Velg</button></div>)}

@@ -69,12 +69,12 @@
   "de": "Abbrechen",
   "pl": "Anuluj"
  },
- "Du har tilgang til flere kunder. Velg hvilken NordModel skal kobles til:": {
-  "en": "You have access to several customers. Choose which one NordModel should connect to:",
-  "sv": "Du har åtkomst till flera kunder. Välj vilken NordModel ska kopplas till:",
-  "da": "Du har adgang til flere kunder. Vælg hvilken NordModel skal kobles til:",
-  "de": "Sie haben Zugriff auf mehrere Kunden. Wählen Sie, mit welchem NordModel verbunden werden soll:",
-  "pl": "Masz dostęp do kilku klientów. Wybierz, z którym NordModel ma się połączyć:"
+ "Du har tilgang til flere kunder. Velg hvilken ViddeModel skal kobles til:": {
+  "en": "You have access to several customers. Choose which one ViddeModel should connect to:",
+  "sv": "Du har åtkomst till flera kunder. Välj vilken ViddeModel ska kopplas till:",
+  "da": "Du har adgang til flere kunder. Vælg hvilken ViddeModel skal kobles til:",
+  "de": "Sie haben Zugriff auf mehrere Kunden. Wählen Sie, mit welchem ViddeModel verbunden werden soll:",
+  "pl": "Masz dostęp do kilku klientów. Wybierz, z którym ViddeModel ma się połączyć:"
  },
  "Åpne modell": {
   "en": "Open model",

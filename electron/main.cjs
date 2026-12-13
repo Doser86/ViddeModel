@@ -1,4 +1,4 @@
-// NordModel – 3D-viseren fra MTN-reg som skrivebordsprogram. Modeller åpnes fra PC-en helt frakoblet.
+// ViddeModel – 3D-viseren fra MTN-reg som skrivebordsprogram. Modeller åpnes fra PC-en helt frakoblet.
 // Er brukeren logget inn med MTN-reg, går portalkallene (prosjektmodeller, kalkyle) via hovedprosessen med nøkkelen.
 const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell, protocol, net } = require("electron");
 const { pathToFileURL } = require("node:url");
@@ -10,6 +10,18 @@ const fs = require("node:fs");
 const updater = require("./updater.cjs");
 const mtnreg = require("./mtnreg.cjs");
 let mainWin = null;
+
+// Programmet het NordModel før 0.2.0. Første gang kopieres innstillingene fra den gamle datamappen
+// (den gamle mappen blir liggende urørt).
+try {
+  const gammel = path.join(app.getPath("appData"), "NordModel");
+  const ny = app.getPath("userData");
+  const fil = "nordmodel.json";
+  if (gammel !== ny && fs.existsSync(path.join(gammel, fil)) && !fs.existsSync(path.join(ny, fil))) {
+    fs.mkdirSync(ny, { recursive: true });
+    fs.copyFileSync(path.join(gammel, fil), path.join(ny, fil));
+  }
+} catch { /* starter med tomme innstillinger */ }
 
 // ---------- innstillinger (fil i appens datamappe) ----------
 const PROFIL = () => path.join(app.getPath("userData"), "nordmodel.json");
@@ -47,7 +59,7 @@ ipcMain.handle("mtn.chooseCustomer", async (_e, kontaktId, valgToken) => {
 ipcMain.handle("mtn.logout", async () => { await mtnreg.loggUt(); lagreNokkel(null); return true; });
 
 // ---------- API-kall fra 3D-viseren ----------
-// Frakoblet svarer NordModel selv på det viseren trenger for å vise filer fra PC-en; resten krever innlogging.
+// Frakoblet svarer ViddeModel selv på det viseren trenger for å vise filer fra PC-en; resten krever innlogging.
 const J = (obj, status = 200) => ({ status, body: Buffer.from(JSON.stringify(obj)), contentType: "application/json" });
 ipcMain.handle("nm-api", async (_e, req) => {
   const method = String(req?.method || "GET").toUpperCase(); const sti = String(req?.path || "/");
@@ -86,7 +98,7 @@ ipcMain.handle("update.skip", (_e, v) => { settProfil({ updateSkip: v }); return
 
 function lagVindu() {
   const w = new BrowserWindow({
-    width: 1500, height: 940, backgroundColor: "#0f172a", title: "NordModel",
+    width: 1500, height: 940, backgroundColor: "#0f172a", title: "ViddeModel",
     icon: path.join(__dirname, "..", "build", "icon.png"),
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false },
   });
@@ -103,7 +115,7 @@ function lagVindu() {
   return w;
 }
 
-// Én kjørende NordModel: dobbeltklikk på en ny fil åpner den i vinduet som allerede er åpent
+// Én kjørende ViddeModel: dobbeltklikk på en ny fil åpner den i vinduet som allerede er åpent
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", (_e, argv) => {

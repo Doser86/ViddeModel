@@ -1,8 +1,8 @@
-// Ser etter nye versjoner av NordModel på GitHub og laster ned riktig fil for maskinen.
+// Ser etter nye versjoner av ViddeModel på GitHub og laster ned riktig fil for maskinen.
 const { app, net, shell } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
-const REPO = "Doser86/NordModel";
+const REPO = "Doser86/ViddeModel";
 const LATEST = () => process.env.NORDMODEL_UPDATE_URL || `https://api.github.com/repos/${REPO}/releases/latest`;
 
 function newer(a, b) {
@@ -19,7 +19,7 @@ function pickAsset(assets, platform = process.platform, appImage = !!process.env
 }
 let latest = null;
 async function check() {
-  const r = await net.fetch(LATEST(), { headers: { Accept: "application/vnd.github+json", "User-Agent": "NordModel" } });
+  const r = await net.fetch(LATEST(), { headers: { Accept: "application/vnd.github+json", "User-Agent": "ViddeModel" } });
   if (!r.ok) throw new Error(`GitHub svarte ${r.status}`);
   const rel = await r.json();
   const version = String(rel.tag_name || "").replace(/^v/, "");
@@ -34,7 +34,7 @@ async function install(onProgress) {
   if (!latest.file) { await shell.openExternal(latest.page); return { opened: "page" }; }
   const dir = app.getPath("downloads"); fs.mkdirSync(dir, { recursive: true });
   const target = path.join(dir, latest.file.name); const tmp = target + ".part";
-  const r = await net.fetch(latest.file.url, { headers: { "User-Agent": "NordModel" } });
+  const r = await net.fetch(latest.file.url, { headers: { "User-Agent": "ViddeModel" } });
   if (!r.ok || !r.body) throw new Error(`Nedlastingen feilet (${r.status})`);
   const total = Number(r.headers.get("content-length")) || latest.file.size || 0;
   const out = fs.createWriteStream(tmp); let got = 0, last = 0; const reader = r.body.getReader();

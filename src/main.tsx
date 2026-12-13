@@ -19,7 +19,7 @@ if (nm?.api) {
       let body: any = init?.body ?? null;
       if (body instanceof Blob) body = new Uint8Array(await body.arrayBuffer());
       else if (body instanceof ArrayBuffer) body = new Uint8Array(body);
-      else if (body instanceof FormData) return new Response(JSON.stringify({ feil: "Opplasting av filer er ikke med i NordModel ennå" }), { status: 501, headers: { "Content-Type": "application/json" } });
+      else if (body instanceof FormData) return new Response(JSON.stringify({ feil: "Opplasting av filer er ikke med i ViddeModel ennå" }), { status: 501, headers: { "Content-Type": "application/json" } });
       else if (body && typeof body !== "string" && !(body instanceof Uint8Array)) body = String(body);
       const h = new Headers(init?.headers || {}); const contentType = h.get("Content-Type");
       const res = await nm.api({ method, path, body, contentType });

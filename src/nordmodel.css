@@ -1,4 +1,4 @@
-/* NordModel: ramme rundt portalens 3D-viser */
+/* ViddeModel: ramme rundt portalens 3D-viser */
 html, body, #root { margin: 0; min-height: 100%; }
 body { background: var(--bg); color: var(--text); }
 .nm-skall { min-height: 100vh; display: flex; flex-direction: column; }

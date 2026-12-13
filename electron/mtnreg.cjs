@@ -1,6 +1,6 @@
 // Kobling til MTN-reg-portalen («Logg inn med MTN-reg»): e-post og passord (samme som i portalen) sendes én gang til
 // /nord/logg-inn. Portalen gir tilbake en nøkkel som bare gjelder denne PC-en, dette programmet og én kunde.
-// Nøkkelen kan fjernes i portalen (Min profil → Nord-programmer); da blir NordModel logget ut med en gang.
+// Nøkkelen kan fjernes i portalen (Min profil → Vidde-programmer); da blir ViddeModel logget ut med en gang.
 const { app, net } = require("electron");
 const os = require("node:os");
 const API = process.env.MTN_API || "https://api.mtn-reg.no";
