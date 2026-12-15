@@ -30,6 +30,8 @@ jobs:
           if-no-files-found: ignore
   publish:
     needs: build
+    # Mac-køen hos GitHub kan stå i timevis: publiser Linux/Windows uansett, Mac-filen legges til når jobben kjøres på nytt.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
