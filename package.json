@@ -27,6 +27,9 @@
       "maintainer": "Doser86 <Doser86@users.noreply.github.com>",
       "icon": "build/icons"
     },
+    "deb": {
+      "artifactName": "ViddeModel_${version}_${arch}.${ext}"
+    },
     "directories": {
       "output": "release"
     },
