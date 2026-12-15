@@ -62,6 +62,8 @@ export default function Modellviser() {
   const [side, setSide] = useState<boolean | null>(() => { const x = localStorage.getItem("modellviser_side"); return x == null ? null : x === "1"; });
   const [bredSkjerm, setBredSkjerm] = useState(() => window.innerWidth >= 1500); const sideVed = side ?? bredSkjerm;
   const [andel, setAndel] = useState<number>(() => Number(localStorage.getItem("modellviser_andel")) || 58);
+  // Mengder og materialer tar mye plass – vises bare når man ber om det (valget huskes)
+  const [tabeller, setTabeller] = useState(() => localStorage.getItem("modellviser_tabeller") === "1");
   useEffect(() => {
     const m = () => { const t = (splitRef.current?.getBoundingClientRect().top ?? 150) + window.scrollY; setSplitH(Math.max(420, window.innerHeight - t - 16)); setBredSkjerm(window.innerWidth >= 1500); };
     m(); window.addEventListener("resize", m); return () => window.removeEventListener("resize", m);
@@ -136,7 +138,9 @@ export default function Modellviser() {
           <option value="">🏗️ {erIfc ? "Legg til modell fra prosjekt …" : "Modell fra prosjekt …"}</option>
           {modeller.map((m) => <option key={m.byggId} value={m.byggId}>{m.nummer ? `${m.nummer} ` : ""}{m.prosjekt} – {m.bygg}</option>)}
         </select>}
-        {erIfc && !enkel && <button className="secondary" style={{ padding: "6px 12px" }} title="Bytt mellom tabellene ved siden av eller under modellen"
+        {erIfc && !enkel && <button className="secondary" style={{ padding: "6px 12px" }} title="Mengder, materialer, dør- og vindusskjema og kontroll"
+          onClick={() => { const x = !tabeller; setTabeller(x); localStorage.setItem("modellviser_tabeller", x ? "1" : "0"); }}>{tabeller ? "✕ Skjul mengder og materialer" : "📊 Vis mengder og materialer"}</button>}
+        {erIfc && !enkel && tabeller && <button className="secondary" style={{ padding: "6px 12px" }} title="Bytt mellom tabellene ved siden av eller under modellen"
           onClick={() => { const x = !sideVed; setSide(x); localStorage.setItem("modellviser_side", x ? "1" : "0"); }}>{sideVed ? "⇅ Tabeller under" : "⇆ Tabeller ved siden"}</button>}
         {feil && <span style={{ color: "#dc2626", fontSize: 13 }}>{feil}</span>}
       </div>
@@ -149,11 +153,11 @@ export default function Modellviser() {
       {valgte.length && erIfc && !enkel ? (
         <>
           <div ref={splitRef} style={{ display: "flex", flexDirection: sideVed ? "row" : "column", height: splitH, width: `calc(100vw - ${venstre}px - 40px)`, maxWidth: "none" }}>
-            <div style={{ position: "relative", flex: `0 0 ${andel}%`, minWidth: 0, minHeight: 0, borderRadius: 8, overflow: "hidden", outline: over ? "3px dashed #3b82f6" : "none" }}>{modellEl}</div>
-            <div onPointerDown={draSkille} title="Dra for å endre fordelingen mellom modell og tabeller" style={{ flex: "0 0 12px", cursor: sideVed ? "col-resize" : "row-resize", display: "flex", alignItems: "center", justifyContent: "center", touchAction: "none" }}>
+            <div style={{ position: "relative", flex: `0 0 ${tabeller ? andel : 100}%`, minWidth: 0, minHeight: 0, borderRadius: 8, overflow: "hidden", outline: over ? "3px dashed #3b82f6" : "none" }}>{modellEl}</div>
+            <div onPointerDown={draSkille} title="Dra for å endre fordelingen mellom modell og tabeller" style={{ display: tabeller ? "flex" : "none", flex: "0 0 12px", cursor: sideVed ? "col-resize" : "row-resize", alignItems: "center", justifyContent: "center", touchAction: "none" }}>
               <div style={{ width: sideVed ? 4 : 48, height: sideVed ? 48 : 4, borderRadius: 2, background: "var(--border)" }} />
             </div>
-            <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
+            <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: tabeller ? "flex" : "none", flexDirection: "column" }}>
               {ifc ? <IfcTabeller t={ifc} kilde={kildeNavn} valgtEid={valgtEid} fyll byggId={valgte.length === 1 ? valgte[0].pm?.byggId : undefined} fil={valgte.length === 1 ? valgte[0].fil : undefined} />
                 : <div className="card" style={{ flex: 1, margin: 0, maxWidth: "none", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)" }}>Mengder, dør- og vindusskjema og kontroll kommer når modellene er lest inn …</div>}
             </div>

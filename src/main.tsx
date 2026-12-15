@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { startOversetter } from "./oversett";
+import "@fontsource-variable/ibm-plex-sans";
 import "./index.css";
 import "./felles.css";
 import "./design.css";

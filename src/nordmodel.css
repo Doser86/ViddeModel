@@ -43,3 +43,44 @@ body { background: var(--bg); color: var(--text); }
 /* MTN-reg: innlogging og synk */
 .mtn-skjema label { margin-bottom: 12px; }
 .mtn-feil { color: #dc2626; font-size: 14px; margin: 4px 0 0; }
+
+/* Vidde-stil (som ViddePDF): varm papirbakgrunn, tette flater, små hjørner, flate knapper og indigo hovedfarge.
+   Lastes sist og overstyrer glassdesignet i design.css. */
+:root, html[data-theme="dark"] {
+  --bakgrunn: #141416; --bg: #141416; --bg-card: #1a1a1d; --card-bg: #1a1a1d; --bg-sidebar: #131315; --input-bg: #2a2a2e;
+  --text: #fafafa; --text-muted: #a1a1aa; --text-faint: #9a9aa2;
+  --border: #28282d; --border-soft: rgba(255, 255, 255, 0.05); --glass-kant: #28282d; --glass-lys: transparent;
+  --accent: #8b7bff; --accent-hover: #a597ff; --accent-text: #ffffff; --accent-2: #5b4be0; --hoved: #5b4be0;
+  --knapp-fra: #5b4be0; --knapp-til: #3b2fa8; --row-hover: rgba(255, 255, 255, 0.04); --nav-hover-bg: rgba(255, 255, 255, 0.05); --nav-active-bg: rgba(91, 75, 224, 0.18);
+  --skygge: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+html[data-theme="light"] {
+  --bakgrunn: #f5f4f1; --bg: #f5f4f1; --bg-card: #ffffff; --card-bg: #ffffff; --bg-sidebar: #ffffff; --input-bg: #ffffff;
+  --text: #373530; --text-muted: #4b5563; --text-faint: #5d636d;
+  --border: #e5e7eb; --border-soft: #f0f0f0; --glass-kant: #e5e7eb; --glass-lys: transparent;
+  --accent: #5b4be0; --accent-hover: #4a3ac8; --accent-text: #ffffff; --accent-2: #4a3ac8; --hoved: #5b4be0;
+  --knapp-fra: #5b4be0; --knapp-til: #4a3ac8; --row-hover: rgba(91, 75, 224, 0.05); --nav-hover-bg: rgba(55, 53, 48, 0.05); --nav-active-bg: rgba(91, 75, 224, 0.10);
+  --skygge: 0 1px 2px rgba(55, 53, 48, 0.06);
+}
+html body { background: var(--bakgrunn); color: var(--text); font-family: "IBM Plex Sans Variable", "IBM Plex Sans", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+.card, .stat-card, .ov-kort, .ov-flis, .faner, .np-dialog, .nm-dialog, .update-banner, .start-kort, .np-topp, .sidebar, button.secondary {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+.card, .stat-card, .ov-kort, .ov-flis { border-radius: 8px; border: 1px solid var(--border); box-shadow: var(--skygge); background-image: none; }
+.card .card { border-radius: 4px; }
+.np-dialog, .nm-dialog, .update-banner, .start-kort, .faner { border-radius: 8px; }
+input, select, textarea, .np-dialog input { border-radius: 4px; }
+button, .np-knapp, .np-faner button, .start-knapper button, .start-rad, .np-dialog-knapper button, .mtn-konflikt-valg button, .ub-actions .primary { border-radius: 4px; }
+.start-logo, .start header img, .nm-logo, .np-topp img { border-radius: 6px; }
+button:where(:not(.secondary):not(.danger):not(.sidebar-toggle):not([style*="background"]):not([style*="text-align: left"]):not([class*="-"])),
+button:where(:not(.secondary):not(.danger):not(.sidebar-toggle):not([style*="background"]):not([style*="text-align: left"]):not([class*="-"])):hover {
+  background: var(--knapp-fra); color: #ffffff; border: 1px solid var(--knapp-fra); box-shadow: none; filter: none;
+}
+button:where(:not(.secondary):not(.danger):not(.sidebar-toggle):not([style*="background"]):not([style*="text-align: left"]):not([class*="-"])):hover { background: var(--knapp-til); border-color: var(--knapp-til); }
+button.secondary, html:not([data-theme="light"]) button.secondary { background: var(--card-bg); border: 1px solid var(--border); box-shadow: none; }
+button.secondary:hover { background: var(--nav-hover-bg); }
+html .nav2 a, .sidebar-nav a { border-radius: 4px; }
+html .nav2 a.active, html .sidebar-nav a.active { background: var(--nav-active-bg); color: var(--accent) !important; border: 1px solid transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html .nav2 a:not(.active):hover { background: var(--nav-hover-bg); box-shadow: none; }
+.np-dialog-knapper .primary, .ub-actions .primary { background: var(--knapp-fra); }
+.np-faner button.aktiv { background: var(--nav-active-bg); color: var(--accent); border-color: transparent; }
