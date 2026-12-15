@@ -84,3 +84,6 @@ html .nav2 a.active, html .sidebar-nav a.active { background: var(--nav-active-b
 html .nav2 a:not(.active):hover { background: var(--nav-hover-bg); box-shadow: none; }
 .np-dialog-knapper .primary, .ub-actions .primary { background: var(--knapp-fra); }
 .np-faner button.aktiv { background: var(--nav-active-bg); color: var(--accent); border-color: transparent; }
+.ub-actions .primary { padding: 7px 12px; font-size: 13.5px; line-height: 1.2; white-space: nowrap; color: #ffffff; box-shadow: none; filter: none; }
+.ub-actions .primary:hover { background: var(--knapp-til); }
+.ub-link { white-space: nowrap; padding: 6px 4px; }
