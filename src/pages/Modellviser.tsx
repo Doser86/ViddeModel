@@ -1,6 +1,7 @@
 // 3D-viser (portalen, som i Backend-siden): åpne en modell (IFC, STL, OBJ, GLB/GLTF, 3MF) rett fra PC-en ved å dra den inn eller velge den.
 // Filen leses bare i nettleseren – den lastes ikke opp til serveren. De siste filene huskes i nettleseren (IndexedDB)
 // så de kan åpnes igjen med ett klikk. Vinduet kan gjøres større/mindre ved å dra i kanten (huskes), som i Filer.
+import { useMeny } from "../meny";
 import { useEffect, useRef, useState } from "react";
 import Modell3D, { er3d, MODELL_TYPER, type IfcTilgang, type Kilde3D } from "../components/Modell3D";
 import IfcTabeller from "../components/IfcTabeller";
@@ -123,6 +124,9 @@ export default function Modellviser() {
   );
   const modellEl = valgte.length ? <Modell3D key={nokkel} kilder={kilder} navn={valgte[0].navn} onIfc={setIfc} onValgtDel={setValgtEid} enkel={enkel} /> : null;
   const knapp: React.CSSProperties = { display: "inline-block", padding: "6px 12px", border: "1px solid var(--border)", borderRadius: 8, cursor: "pointer", fontWeight: 600 };
+  const byttTabeller = () => { const x = !tabeller; setTabeller(x); localStorage.setItem("modellviser_tabeller", x ? "1" : "0"); };
+  const byttSide = () => { const x = !sideVed; setSide(x); localStorage.setItem("modellviser_side", x ? "1" : "0"); };
+  useMeny({ lukkAlle: valgte.length > 0 && (() => { setIfc(null); setValgtEid(null); setValgte([]); }), tabeller: erIfc && !enkel && byttTabeller, side: erIfc && !enkel && tabeller && byttSide });
   return (
     <div ref={rot} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); velgFiler(e.dataTransfer.files, false); }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
@@ -139,9 +143,9 @@ export default function Modellviser() {
           {modeller.map((m) => <option key={m.byggId} value={m.byggId}>{m.nummer ? `${m.nummer} ` : ""}{m.prosjekt} – {m.bygg}</option>)}
         </select>}
         {erIfc && !enkel && <button className="secondary" style={{ padding: "6px 12px" }} title="Mengder, materialer, dør- og vindusskjema og kontroll"
-          onClick={() => { const x = !tabeller; setTabeller(x); localStorage.setItem("modellviser_tabeller", x ? "1" : "0"); }}>{tabeller ? "✕ Skjul mengder og materialer" : "📊 Vis mengder og materialer"}</button>}
+          onClick={byttTabeller}>{tabeller ? "✕ Skjul mengder og materialer" : "📊 Vis mengder og materialer"}</button>}
         {erIfc && !enkel && tabeller && <button className="secondary" style={{ padding: "6px 12px" }} title="Bytt mellom tabellene ved siden av eller under modellen"
-          onClick={() => { const x = !sideVed; setSide(x); localStorage.setItem("modellviser_side", x ? "1" : "0"); }}>{sideVed ? "⇅ Tabeller under" : "⇆ Tabeller ved siden"}</button>}
+          onClick={byttSide}>{sideVed ? "⇅ Tabeller under" : "⇆ Tabeller ved siden"}</button>}
         {feil && <span style={{ color: "#dc2626", fontSize: 13 }}>{feil}</span>}
       </div>
       {valgte.length > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8, fontSize: 13 }}>

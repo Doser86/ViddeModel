@@ -7,6 +7,7 @@ import Modellviser from "./pages/Modellviser";
 import { MtnInnlogging } from "./components/MtnInnlogging";
 import { UpdateBanner, type UpdateInfo } from "./components/UpdateBanner";
 import { SPRAK_LISTE, settSprak, useSprak } from "./sprak";
+import { useMeny } from "./meny";
 
 const nm = () => (window as any).nordmodel;
 type FilInn = { navn: string; data: Uint8Array; sist: number };
@@ -46,6 +47,9 @@ export function App() {
     setProg(null);
   };
 
+  const loggUt = async () => { await nm().mtn.logout(); setVisKonto(false); setInnlogget(false); setBruker(null); setNokkel((n) => n + 1); };
+  useMeny({ aapne, tema: byttTema, loggInn: !innlogget && (() => setVisInnlogging(true)), loggUt: innlogget && loggUt });
+
   return (
     <div className="nm-skall">
       <div className="nm-topp">
@@ -75,7 +79,7 @@ export function App() {
           <h3>MTN-reg</h3>
           <p className="mtn-info">Innlogget som {bruker?.navn}{bruker?.kunde?.navn ? ` (${bruker.kunde.navn})` : ""}. Modeller fra prosjektene og kalkylene dine er tilgjengelige i viseren.</p>
           <div className="np-dialog-knapper">
-            <button className="secondary" onClick={async () => { await nm().mtn.logout(); setVisKonto(false); setInnlogget(false); setBruker(null); setNokkel((n) => n + 1); }}>Logg ut</button>
+            <button className="secondary" onClick={loggUt}>Logg ut</button>
             <button className="secondary" onClick={() => setVisKonto(false)}>Lukk</button>
           </div>
         </div>

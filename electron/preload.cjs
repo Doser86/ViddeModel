@@ -1,4 +1,8 @@
 const { contextBridge, ipcRenderer } = require("electron");
+contextBridge.exposeInMainWorld("viddeMeny", {
+  status: (s) => ipcRenderer.send("meny.status", s),
+  onKommando: (cb) => ipcRenderer.on("meny", (_e, id) => cb(id)),
+});
 contextBridge.exposeInMainWorld("nordmodel", {
   api: (req) => ipcRenderer.invoke("nm-api", req),
   aapne: () => ipcRenderer.invoke("nm-aapne"),

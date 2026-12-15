@@ -1,6 +1,7 @@
 // ViddeModel – 3D-viseren fra MTN-reg som skrivebordsprogram. Modeller åpnes fra PC-en helt frakoblet.
 // Er brukeren logget inn med MTN-reg, går portalkallene (prosjektmodeller, kalkyle) via hovedprosessen med nøkkelen.
 const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell, protocol, net } = require("electron");
+const { settOppMeny } = require("./meny.cjs");
 const { pathToFileURL } = require("node:url");
 // Programmet lastes fra app://nordmodel/ (ikke file://), så 3D-viseren kan hente wasm-filene sine med fetch
 protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
@@ -132,6 +133,21 @@ else {
       return net.fetch(pathToFileURL(fil).toString());
     });
     try { const t = lesNokkel(); if (t && mtnreg.erNordNokkel(t)) mtnreg.settToken(t); else if (t) lagreNokkel(null); } catch { /* frakoblet */ }
+    settOppMeny({
+      navn: "ViddeModel", nettside: "https://github.com/Doser86/ViddeModel", oppdater: updater,
+      visOppdatering: (u) => mainWin && mainWin.webContents.send("update", u),
+      fil: [{ id: "aapne", tekst: "Åpne modell …", tast: "CmdOrCtrl+O" }, { id: "lukkAlle", tekst: "Lukk alle modeller", tast: "CmdOrCtrl+W" }, "-",
+        { id: "loggInn", tekst: "Logg inn med MTN-reg …" }, { id: "loggUt", tekst: "Logg ut av MTN-reg" }],
+      vis: [{ id: "tabeller", tekst: "Vis eller skjul mengder og materialer", tast: "CmdOrCtrl+M" }, { id: "side", tekst: "Tabeller ved siden av eller under" }],
+      ord: {
+        "Åpne modell …": { en: "Open model …", sv: "Öppna modell …", da: "Åbn model …", de: "Modell öffnen …", pl: "Otwórz model …" },
+        "Lukk alle modeller": { en: "Close all models", sv: "Stäng alla modeller", da: "Luk alle modeller", de: "Alle Modelle schließen", pl: "Zamknij wszystkie modele" },
+        "Logg inn med MTN-reg …": { en: "Sign in with MTN-reg …", sv: "Logga in med MTN-reg …", da: "Log ind med MTN-reg …", de: "Mit MTN-reg anmelden …", pl: "Zaloguj się przez MTN-reg …" },
+        "Logg ut av MTN-reg": { en: "Sign out of MTN-reg", sv: "Logga ut från MTN-reg", da: "Log ud af MTN-reg", de: "Von MTN-reg abmelden", pl: "Wyloguj z MTN-reg" },
+        "Vis eller skjul mengder og materialer": { en: "Show or hide quantities and materials", sv: "Visa eller dölj mängder och material", da: "Vis eller skjul mængder og materialer", de: "Mengen und Materialien ein-/ausblenden", pl: "Pokaż lub ukryj ilości i materiały" },
+        "Tabeller ved siden av eller under": { en: "Tables beside or below", sv: "Tabeller bredvid eller under", da: "Tabeller ved siden af eller under", de: "Tabellen daneben oder darunter", pl: "Tabele obok lub pod spodem" },
+      },
+    });
     lagVindu(); app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) lagVindu(); });
   });
   app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
