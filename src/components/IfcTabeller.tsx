@@ -7,6 +7,7 @@ import * as WebIFC from "web-ifc";
 import { api } from "../api";
 import { GID, erLinear, dimTekst, type IfcTilgang } from "./Modell3D";
 import Kontroll from "./Kontroll";
+import { fagFraKlasse, fagNavn, modellfagFra, nsKoder } from "./ifcFag";
 const LagIfcKalkyle = lazy(() => import("./IfcKalkyle")); // ny kalkyle fra modellen (lastes bare når den brukes)
 
 type Verdi = string | number;
@@ -27,7 +28,6 @@ type Data = { el: Element[]; enh: Record<string, Enhet>; tallFelt: string[]; tek
 export type KData = Data;
 
 // Fag: NS 3451 (bygningsdelstabellen) når modellen er klassifisert – ellers ut fra IFC-klassen
-const NS_HOVED: Record<string, string> = { "2": "Bygning", "3": "VVS", "4": "Elkraft", "5": "Tele og automatisering", "6": "Andre installasjoner", "7": "Utendørs" };
 const NS_DEL: Record<string, string> = {
   "21": "Grunn og fundamenter", "22": "Bæresystemer", "23": "Yttervegger", "24": "Innervegger", "25": "Dekker", "26": "Yttertak", "27": "Fast inventar", "28": "Trapper, balkonger m.m.", "29": "Andre bygningsmessige deler",
   "31": "Sanitær", "32": "Varme", "33": "Brannslukking", "34": "Gass og trykkluft", "35": "Prosesskjøling", "36": "Luftbehandling", "37": "Komfortkjøling", "38": "Vannbehandling", "39": "Andre VVS-installasjoner",
@@ -36,17 +36,6 @@ const NS_DEL: Record<string, string> = {
   "61": "Prefabrikkerte rom", "62": "Person- og varetransport", "63": "Transportanlegg for småvarer", "64": "Sceneteknisk utstyr", "65": "Avfall og støvsuging", "66": "Fastmontert spesialutrustning", "67": "Løs spesialutrustning", "69": "Andre tekniske installasjoner",
   "71": "Bearbeidet terreng", "72": "Utendørs konstruksjoner", "73": "Utendørs VVS", "74": "Utendørs elkraft", "75": "Utendørs tele og automatisering", "76": "Veier og plasser", "77": "Parker og hager", "78": "Utendørs infrastruktur", "79": "Andre utendørs anlegg",
 };
-const fagNavn = (siffer: string) => (NS_HOVED[siffer] ? `${siffer} ${NS_HOVED[siffer]}` : "");
-function fagFraKlasse(k: string): string {
-  if (k === "IFCSPACE") return "Rom";
-  if (/^IFC(FLOW|PIPE|DUCT|AIRTERMINAL|AIRTOAIR|SANITARY|VALVE|PUMP|FAN|BOILER|TANK|COIL|CHILLER|COOLING|HEATEXCHANGER|HUMIDIFIER|EVAPORAT|CONDENSER|COMPRESSOR|DAMPER|FILTER|FIRESUPPRESSION|SPACEHEATER|UNITARYEQUIPMENT|WASTETERMINAL|INTERCEPTOR|STACKTERMINAL|BURNER|MEDICALDEVICE|ENERGYCONVERSION|DISTRIBUTIONCHAMBER|FLOWMETER|DUCT)/.test(k)) return fagNavn("3");
-  if (/^IFC(CABLE|LIGHTFIXTURE|LAMP|ELECTRIC|OUTLET|SWITCHINGDEVICE|PROTECTIVEDEVICE|JUNCTIONBOX|TRANSFORMER|MOTORCONNECTION|SOLARDEVICE)/.test(k)) return fagNavn("4");
-  if (/^IFC(ALARM|SENSOR|ACTUATOR|CONTROLLER|COMMUNICATIONSAPPLIANCE|AUDIOVISUAL|UNITARYCONTROL|FLOWINSTRUMENT)/.test(k)) return fagNavn("5");
-  if (/^IFC(TRANSPORTELEMENT)/.test(k)) return fagNavn("6");
-  if (/^IFC(GEOGRAPHICELEMENT|CIVILELEMENT)/.test(k)) return fagNavn("7");
-  return fagNavn("2");
-}
-const MODELLFAG = /(^|[^A-Za-z])(ARK|IARK|LARK|RIB|RIBr|RIBR|RIV|RIVv|RIVr|RIE|RIEn|RIG|RIAku|RIBfy|RIByfy)(?=[^A-Za-z]|$)/;
 
 const IFC_NAVN = new Map<number, string>(Object.entries(WebIFC).filter(([k, v]) => k.startsWith("IFC") && typeof v === "number").map(([k, v]) => [v as number, k]));
 const v = (x: any): any => (x == null ? null : typeof x === "object" ? ("value" in x ? v(x.value) : null) : x);
@@ -67,7 +56,7 @@ function nsFraEgenskap(felt: Record<string, Verdi>): string {
 // Enheter: bare de prosjektet faktisk bruker (IfcProject → IfcUnitAssignment). Fila kan ha flere lengdeenheter
 // (f.eks. mm, m og dm) til andre formål – de skal ikke brukes. Faktor til meter, kvadratmeter og kubikkmeter, og lengde til millimeter.
 function enheter(a: any, id: number) {
-  const f = { len: 1, area: 1, vol: 1, mm: 1000 };
+  const f = { len: 1, area: 1, vol: 1, mm: 1000, kg: 1 };
   const liste = (x: any): number[] => (x?.Units ?? []).map((u: any) => u?.value).filter((n: any) => n != null);
   let ider: number[] = [];
   try { const p = a.GetLineIDsWithType(id, WebIFC.IFCPROJECT); if (p.size()) { const ua = a.GetLine(id, p.get(0))?.UnitsInContext?.value; if (ua != null) ider = liste(a.GetLine(id, ua)); } } catch { /* uten prosjekt */ }
@@ -81,6 +70,7 @@ function enheter(a: any, id: number) {
       if (sett.has(t)) continue; sett.add(t); // første enhet av hver sort gjelder
       const k = p === "MILLI" ? 1e-3 : p === "CENTI" ? 1e-2 : p === "DECI" ? 1e-1 : p === "KILO" ? 1e3 : 1;
       if (t === "LENGTHUNIT") { f.len = k; f.mm = k * 1000; } else if (t === "AREAUNIT") f.area = k * k; else if (t === "VOLUMEUNIT") f.vol = k * k * k;
+      else if (t === "MASSUNIT") f.kg = k / 1000; // grunnenheten er gram: KILO gram = 1 kg
     } catch { /* ukjent enhet */ }
   }
   return f;
@@ -93,13 +83,13 @@ function lesSett(ps: any, f: Faktor, ut: Record<string, Verdi>, enh: Record<stri
     let x: any = v(pr?.NominalValue);
     if (x == null && Array.isArray(pr?.EnumerationValues)) x = pr.EnumerationValues.map(v).filter((y: any) => y != null).join(", ");
     const lbl = String(pr?.NominalValue?.label ?? pr?.NominalValue?.name ?? "").toUpperCase(); let e: Enhet = "";
-    if (typeof x === "number") { if (lbl.includes("LENGTHMEASURE")) { x *= f.len; e = "m"; } else if (lbl.includes("AREAMEASURE")) { x *= f.area; e = "m²"; } else if (lbl.includes("VOLUMEMEASURE")) { x *= f.vol; e = "m³"; } }
+    if (typeof x === "number") { if (lbl.includes("LENGTHMEASURE")) { x *= f.len; e = "m"; } else if (lbl.includes("AREAMEASURE")) { x *= f.area; e = "m²"; } else if (lbl.includes("VOLUMEMEASURE")) { x *= f.vol; e = "m³"; } else if (lbl.includes("MASSMEASURE")) { x *= f.kg; e = "kg"; } }
     const y = norm(x); if (y == null) continue; const k = `${sn} › ${n}`; ut[k] = y; if (e) enh[k] = e;
   }
   for (const q of ps?.Quantities ?? []) {
     const n = String(v(q?.Name) ?? ""); if (!n) continue; let x: any = null, e: Enhet = "";
     if (q.LengthValue != null) { x = Number(v(q.LengthValue)) * f.len; e = "m"; } else if (q.AreaValue != null) { x = Number(v(q.AreaValue)) * f.area; e = "m²"; }
-    else if (q.VolumeValue != null) { x = Number(v(q.VolumeValue)) * f.vol; e = "m³"; } else if (q.WeightValue != null) { x = Number(v(q.WeightValue)); e = "kg"; } else if (q.CountValue != null) { x = Number(v(q.CountValue)); e = "stk"; }
+    else if (q.VolumeValue != null) { x = Number(v(q.VolumeValue)) * f.vol; e = "m³"; } else if (q.WeightValue != null) { x = Number(v(q.WeightValue)) * f.kg; e = "kg"; } else if (q.CountValue != null) { x = Number(v(q.CountValue)); e = "stk"; }
     if (typeof x !== "number" || !isFinite(x)) continue; const k = `${sn} › ${n}`; ut[k] = x; enh[k] = e;
   }
 }
@@ -128,18 +118,27 @@ const VIRT: Record<"lengde" | "areal" | "volum" | "vekt", string[]> = {
   volum: ["netvolume", "grossvolume", "volume"],
   vekt: ["netweight", "grossweight", "weight", "mass"],
 };
+// Egenskapene etter navn (uten settnavn, små bokstaver), i samme rekkefølge som i delen – lages én gang per del.
+// Forutsetter at felt ikke endres etter at delen er lest.
+const indeksAv = new WeakMap<Record<string, Verdi>, Map<string, [string, Verdi][]>>();
+function indeks(felt: Record<string, Verdi>) {
+  let m = indeksAv.get(felt); if (m) return m; m = new Map();
+  for (const [k, x] of Object.entries(felt)) { const n = propNavn(k).toLowerCase(); const l = m.get(n); if (l) l.push([k, x]); else m.set(n, [[k, x]]); }
+  indeksAv.set(felt, m); return m;
+}
 function finnTall(felt: Record<string, Verdi>, enh: Record<string, Enhet>, navn: string[], e: Enhet): number | null {
-  for (const n of navn) for (const [k, x] of Object.entries(felt)) if (typeof x === "number" && enh[k] === e && propNavn(k).toLowerCase() === n) return x;
+  const ix = indeks(felt);
+  for (const n of navn) for (const [k, x] of ix.get(n) ?? []) if (typeof x === "number" && enh[k] === e) return x;
   return null;
 }
 export function prop(e: Element, navn: string[]): Verdi | null {
-  const l = navn.map((n) => n.toLowerCase());
-  for (const n of l) for (const [k, x] of Object.entries(e.felt)) if (propNavn(k).toLowerCase() === n) return x;
+  const ix = indeks(e.felt);
+  for (const n of navn) { const l = ix.get(n.toLowerCase()); if (l?.length) return l[0][1]; }
   return null;
 }
 
 export async function lesModell(t: IfcTilgang, fremdrift: (p: number) => void): Promise<Data> {
-  const enh: Record<string, Enhet> = {}; const el: Element[] = []; const totalt = t.deler.size; let i = 0;
+  const enh: Record<string, Enhet> = {}; const el: Element[] = []; const totalt = t.deler.size; let i = 0; let pause = performance.now();
   for (const mod of t.modeller) { // hver fagmodell har sine egne enheter, egenskaper og id-er
   const a = mod.api, id = mod.id, f = enheter(a, id);
   const linje = (x: number, flat = false) => { try { return a.GetLine(id, x, flat); } catch { return null; } };
@@ -148,7 +147,7 @@ export async function lesModell(t: IfcTilgang, fremdrift: (p: number) => void): 
   const settCache = new Map<number, Record<string, Verdi>>();
   const sett = (pid: number) => { let r = settCache.get(pid); if (!r) { r = {}; const ps = linje(pid, true); if (ps) lesSett(ps, f, r, enh); settCache.set(pid, r); } return r; };
   const settAv = new Map<number, number[]>();
-  for (const rid of ider(WebIFC.IFCRELDEFINESBYPROPERTIES)) { const l = linje(rid); const p = l?.RelatingPropertyDefinition?.value; if (p == null) continue; for (const o of l?.RelatedObjects ?? []) if (o?.value != null) settAv.set(o.value, [...(settAv.get(o.value) ?? []), p]); }
+  for (const rid of ider(WebIFC.IFCRELDEFINESBYPROPERTIES)) { const l = linje(rid); const p = l?.RelatingPropertyDefinition?.value; if (p == null) continue; for (const o of l?.RelatedObjects ?? []) if (o?.value != null) { const x = settAv.get(o.value); if (x) x.push(p); else settAv.set(o.value, [p]); } }
   const typeAv = new Map<number, number>();
   for (const rid of ider(WebIFC.IFCRELDEFINESBYTYPE)) { const l = linje(rid); const ty = l?.RelatingType?.value; if (ty == null) continue; for (const o of l?.RelatedObjects ?? []) if (o?.value != null) typeAv.set(o.value, ty); }
   const typeCache = new Map<number, { felt: Record<string, Verdi>; operasjon: string }>();
@@ -163,17 +162,7 @@ export async function lesModell(t: IfcTilgang, fremdrift: (p: number) => void): 
     let n = matCache.get(m); if (!n) { n = matLag(linje(m, true), f.mm); matCache.set(m, n); }
     for (const o of l?.RelatedObjects ?? []) if (o?.value != null) matAv.set(o.value, n); }
   // Klassifisering (NS 3451): koden på objektet eller typen
-  const klassAv = new Map<number, string>(); const kodeCache = new Map<number, string>();
-  const kodeFor = (cid: number): string => {
-    let k = kodeCache.get(cid); if (k != null) return k; const c = linje(cid); k = "";
-    const kode = String(v(c?.Identification) ?? v(c?.ItemReference) ?? "").trim(); const navn = String(v(c?.Name) ?? "");
-    let kilde = ""; let src = c?.ReferencedSource?.value; for (let n = 0; src != null && n < 4; n++) { const sl = linje(src); kilde += ` ${v(sl?.Name) ?? ""} ${v(sl?.Source) ?? ""}`; src = sl?.ReferencedSource?.value; }
-    const m = /^(\d{2,3})/.exec(kode) ?? /^(\d{2,3})\b/.exec(navn);
-    if (m && /^[2-7]/.test(m[1]) && (/3451/.test(kilde + navn) || !/[a-z]/i.test(kilde.replace(/ns|bygningsdel/gi, "")))) k = m[1];
-    kodeCache.set(cid, k); return k;
-  };
-  for (const rid of ider(WebIFC.IFCRELASSOCIATESCLASSIFICATION)) { const l = linje(rid); const c = l?.RelatingClassification?.value; if (c == null) continue; const k = kodeFor(c); if (!k) continue;
-    for (const o of l?.RelatedObjects ?? []) if (o?.value != null && !klassAv.has(o.value)) klassAv.set(o.value, k); }
+  const klassAv = nsKoder(a, id);
   const etasjeNavn = new Map(t.etasjer.map((e) => [e.id, e.navn]));
   // Glassfasader: rammer (IfcMember) og felt (IfcPlate) er deler av en IfcCurtainWall – de hører sammen i mengder og kalkyle
   const glassAv = new Map<number, number>(); const glassNavn = new Map<number, string>();
@@ -188,11 +177,11 @@ export async function lesModell(t: IfcTilgang, fremdrift: (p: number) => void): 
     for (const o of l?.RelatedObjects ?? []) { if (o?.value == null) continue; let k = 0; try { k = a.GetLineType(id, o.value); } catch { /* ukjent */ } if (k === WebIFC.IFCBUILDINGELEMENTPART) { lagI.add(o.value); harLag.add(hel); lagForelder.set(o.value, hel); } } }
   glassIder.forEach((g, i) => { const n = String(v(linje(g)?.Name) ?? "").trim(); glassNavn.set(g, n && !/^curtain\s*wall-?$/i.test(n) && navnTeller.get(n) === 1 ? n : `Glassfasade ${i + 1}`); });
   const alle = [...t.deler.entries()].filter(([, d]) => d.modell === mod.nr);
-  const modellfag = MODELLFAG.exec(mod.navn)?.[2] ?? "";
+  const modellfag = modellfagFra(mod.navn);
   for (const [gid, d] of alle) {
     if (d.forelder != null) continue; // delen er en del av en vegg/et fundament uten egen form – telles på den
     const eid = gid - mod.nr * GID;
-    if (++i % 150 === 0) { fremdrift(i / totalt); await new Promise((ok) => setTimeout(ok, 0)); }
+    if (++i % 50 === 0 && performance.now() - pause > 40) { fremdrift(i / totalt); await new Promise((ok) => setTimeout(ok, 0)); pause = performance.now(); } // skjermen svarer, uten mange små pauser
     const l = linje(eid); if (!l) continue;
     let klasse = ""; try { klasse = IFC_NAVN.get(a.GetLineType(id, eid)) ?? ""; } catch { /* ukjent */ }
     const ty = typeAv.get(eid); const ti = ty != null ? typeInfo(ty) : null;
@@ -846,7 +835,7 @@ async function fullEksport(d: Data, kilde: string, valg: EksportValg) {
   };
   const ark: any[] = [];
   const ns = el.filter((e) => e.ns).length; const modellNavn = [...new Set(el.map((e) => e.modell))];
-  const modellfag = modellNavn.map((n) => `${n.replace(/\.ifc$/i, "")}: ${MODELLFAG.exec(n)?.[2] ?? "ikke angitt i filnavnet"}`).join(" · ");
+  const modellfag = modellNavn.map((n) => `${n.replace(/\.ifc$/i, "")}: ${(modellfagFra(n) || "ikke angitt i filnavnet")}`).join(" · ");
   ark.push({ navn: "Info", kolonner: [{ tittel: "Opplysning", bredde: 26 }, { tittel: "Verdi", bredde: 60 }], rader: [
     ["Modell", kilde], ["Modeller", modellNavn.join(", ")], ["Fagmodell (fra filnavnet)", modellfag], ["Eksportert", new Date().toLocaleString("nb-NO")], ["Antall deler", el.length],
     ["Fag hentet fra", ns ? `NS 3451 i modellen for ${ns} av ${el.length} deler – resten etter IFC-klassen` : "IFC-klassen (modellen har ikke NS 3451-koder)"],

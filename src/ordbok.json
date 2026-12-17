@@ -38493,5 +38493,10 @@
 "Endringsforslag skrives i den norske teksten.": ["Change proposals are written in the Norwegian text.", "Änderungsvorschläge werden im norwegischen Text geschrieben.", "Propozycje zmian wpisuje się w tekście norweskim."],
 "Du signerer den norske teksten.": ["You are signing the Norwegian text.", "Sie unterschreiben den norwegischen Text.", "Podpisujesz tekst norweski."],
 "Oversettelsen er ikke ferdig ennå": ["The translation is not finished yet", "Die Übersetzung ist noch nicht fertig", "Tłumaczenie nie jest jeszcze gotowe"],
-"Oversettelsen feilet": ["The translation failed", "Die Übersetzung ist fehlgeschlagen", "Tłumaczenie nie powiodło się"]
+"Oversettelsen feilet": ["The translation failed", "Die Übersetzung ist fehlgeschlagen", "Tłumaczenie nie powiodło się"],
+"FAG": ["DISCIPLINES", "GEWERKE", "BRANŻE"],
+"Gjør klar visningen …": ["Preparing the view …", "Ansicht wird vorbereitet …", "Przygotowywanie widoku …"],
+"Laster modellen …": ["Loading the model …", "Modell wird geladen …", "Wczytywanie modelu …"],
+"Leser IFC-modellen …": ["Reading the IFC model …", "IFC-Modell wird gelesen …", "Odczytywanie modelu IFC …"],
+"Rom": ["Rooms", "Räume", "Pomieszczenia"]
 }

@@ -12,6 +12,8 @@ import { ThreeMFLoader } from "three/examples/jsm/loaders/3MFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import * as WebIFC from "web-ifc";
 import { SamletVisning } from "./samletVisning"; // store modeller: delene tegnes sammenslått (få tegnekall)
+import { fagFraKlasse, fagNavn, nsKoder } from "./ifcFag";
+import { hentLagret, lagre } from "./ifcLager";
 import { api, hentToken } from "../api";
 import Hoyremeny from "./Hoyremeny";
 
@@ -85,7 +87,7 @@ function boksUv(me: THREE.Mesh) { const geo = egenForm(me); if (geo.getAttribute
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(mw); w.fromBufferAttribute(n, i).applyMatrix3(nm); const ax = Math.abs(w.x), ay = Math.abs(w.y), az = Math.abs(w.z);
     if (ay >= ax && ay >= az) { uv[i * 2] = v.x; uv[i * 2 + 1] = v.z; } else if (ax >= az) { uv[i * 2] = v.z; uv[i * 2 + 1] = v.y; } else { uv[i * 2] = v.x; uv[i * 2 + 1] = v.y; } }
   geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); }
-async function lastIfc(data: ArrayBuffer, nr: number, navn: string, forste: THREE.Matrix4 | null): Promise<{ gruppe: THREE.Group; kilde: IfcKilde }> {
+async function lastIfc(data: ArrayBuffer, nr: number, navn: string, forste: THREE.Matrix4 | null, fremdrift?: (andel: number) => void): Promise<{ gruppe: THREE.Group; kilde: IfcKilde }> {
   const api = new WebIFC.IfcAPI();
   api.SetWasmPath(import.meta.env.BASE_URL + "wasm/", true);
   await api.Init();
@@ -104,7 +106,7 @@ async function lastIfc(data: ArrayBuffer, nr: number, navn: string, forste: THRE
     const rel = api.GetLineIDsWithType(id, WebIFC.IFCRELASSOCIATESMATERIAL); for (let i = 0; i < rel.size(); i++) { const l = api.GetLine(id, rel.get(i)); const m0 = l?.RelatingMaterial?.value; if (m0 == null) continue;
       const n = navnAv(m0).join(" "); if (n) for (const o of l?.RelatedObjects ?? []) if (o?.value != null) matNavn.set(o.value, n); } } catch { /* uten materialnavn */ }
   const delt = new Map<number, THREE.BufferGeometry>(); // samme form brukt flere steder (vinduer, rekkverk …) leses og lagres én gang
-  api.StreamAllMeshes(id, (mesh: any) => {
+  const behandle = (mesh: any) => {
     const pg = mesh.geometries;
     for (let i = 0; i < pg.size(); i++) {
       const p = pg.get(i);
@@ -126,7 +128,11 @@ async function lastIfc(data: ArrayBuffer, nr: number, navn: string, forste: THRE
       let tn = ""; try { tn = IFC_NAVN.get(api.GetLineType(id, mesh.expressID)) ?? ""; } catch { /* ukjent */ } me.userData.gruppe = gruppeFor(tn); me.userData.klasse = tn;
       g?.delete();
     }
-  });
+  };
+  // Alt i én gjennomgang: rekkefølgen bestemmer hvor web-ifc flytter modellen (COORDINATE_TO_ORIGIN), og dermed volumene og
+  // plasseringen av lagrede markeringer og mål. Å lese bitvis ga en annen rekkefølge.
+  fremdrift?.(0);
+  api.StreamAllMeshes(id, behandle);
   let origo: number[] | undefined;
   let matrise: THREE.Matrix4 | undefined;
   try { const m = api.GetCoordinationMatrix(id); if (m?.length === 16) { origo = [m[12], m[13], m[14]]; matrise = new THREE.Matrix4().fromArray(m); } } catch { /* ukjent */ }
@@ -142,9 +148,10 @@ async function lastIfc(data: ArrayBuffer, nr: number, navn: string, forste: THRE
       for (let n = 0; p != null && n < 5; n++) { const s = iEtasje.get(p); if (s != null) { iEtasje.set(barn, s); break; } p = forelder.get(p); } }
   } catch { /* uten relasjoner */ }
   const etasjer: IfcEtasje[] = []; const bunn = new Map<number, number[]>();
-  for (const c of gruppe.children) { const s = iEtasje.get(c.userData.eid); c.userData.etasje = s != null ? nr * GID + s : null; if (s != null) { const b = new THREE.Box3().setFromObject(c); bunn.set(s, [...(bunn.get(s) ?? []), b.min.y]); } }
+  for (const c of gruppe.children) { const s = iEtasje.get(c.userData.eid); c.userData.etasje = s != null ? nr * GID + s : null; if (s != null) { const b = new THREE.Box3().setFromObject(c); const l = bunn.get(s); if (l) l.push(b.min.y); else bunn.set(s, [b.min.y]); } }
+  const delerIEtasje = new Map<number, Set<number>>(); for (const c of gruppe.children) { const e = c.userData.etasje; if (e == null) continue; const x = delerIEtasje.get(e); if (x) x.add(c.userData.expressID); else delerIEtasje.set(e, new Set([c.userData.expressID])); }
   try { const ids = api.GetLineIDsWithType(id, WebIFC.IFCBUILDINGSTOREY); for (let i = 0; i < ids.size(); i++) { const sid = ids.get(i); const l = api.GetLine(id, sid); const ys = (bunn.get(sid) ?? []).sort((a, b) => a - b);
-    etasjer.push({ id: nr * GID + sid, navn: String(l?.Name?.value ?? l?.LongName?.value ?? `Etasje ${i + 1}`), y: ys.length ? ys[Math.floor(ys.length * 0.2)] : Number(l?.Elevation?.value ?? 0), antall: new Set(gruppe.children.filter((c) => c.userData.etasje === nr * GID + sid).map((c) => c.userData.expressID)).size }); } } catch { /* uten etasjer */ }
+    etasjer.push({ id: nr * GID + sid, navn: String(l?.Name?.value ?? l?.LongName?.value ?? `Etasje ${i + 1}`), y: ys.length ? ys[Math.floor(ys.length * 0.2)] : Number(l?.Elevation?.value ?? 0), antall: delerIEtasje.get(nr * GID + sid)?.size ?? 0 }); } } catch { /* uten etasjer */ }
   etasjer.sort((a, b) => a.y - b.y);
   // Vegger og dekker delt i lag (IfcBuildingElementPart): både helheten og lagene har geometri – bare det ene vises om gangen
   try { const lagI = new Set<number>(), harLag = new Set<number>(); const rel = api.GetLineIDsWithType(id, WebIFC.IFCRELAGGREGATES);
@@ -153,9 +160,10 @@ async function lastIfc(data: ArrayBuffer, nr: number, navn: string, forste: THRE
     const formVol = new Map<number, number>(); for (const c of gruppe.children) { c.updateMatrixWorld(true); formVol.set(c.userData.eid, (formVol.get(c.userData.eid) ?? 0) + Math.abs(geoVolum(c as THREE.Mesh))); }
     const medForm = new Set([...formVol.entries()].filter(([, v]) => v > 1e-6).map(([e]) => e)); /* en «form» uten volum (bare en akse) teller ikke */ const forelderAv = new Map<number, number>();
     for (let i = 0; i < rel.size(); i++) { const l = api.GetLine(id, rel.get(i)); const p = l?.RelatingObject?.value; if (p == null) continue; for (const o of l?.RelatedObjects ?? []) if (o?.value != null && lagI.has(o.value)) forelderAv.set(o.value, p); }
+    const harFormBarn = new Set<number>(); for (const [b, f] of forelderAv) if (medForm.has(b)) harFormBarn.add(f);
     for (const c of gruppe.children) { const p = forelderAv.get(c.userData.eid);
       if (p != null && !medForm.has(p)) { c.userData.forelder = nr * GID + p; c.userData.forelderLokal = p; let tn = ""; try { tn = IFC_NAVN.get(api.GetLineType(id, p)) ?? ""; } catch { /* ukjent */ } c.userData.gruppe = gruppeFor(tn); }
-      else if (p != null) c.userData.lag = true; else if (harLag.has(c.userData.eid) && [...forelderAv.entries()].some(([b, f]) => f === c.userData.eid && medForm.has(b))) c.userData.harLag = true; }
+      else if (p != null) c.userData.lag = true; else if (harLag.has(c.userData.eid) && harFormBarn.has(c.userData.eid)) c.userData.harLag = true; }
   } catch { /* uten relasjoner */ }
   const typeAv = new Map<number, string>();
   try { const rel = api.GetLineIDsWithType(id, WebIFC.IFCRELDEFINESBYTYPE); for (let i = 0; i < rel.size(); i++) { const l = api.GetLine(id, rel.get(i)); const t = l?.RelatingType?.value; if (t == null) continue; let tn = ""; try { const tl = api.GetLine(id, t); tn = String(tl?.Name?.value ?? tl?.ElementType?.value ?? "").trim(); } catch { /* ukjent */ } if (!tn) continue; for (const e of l?.RelatedObjects ?? []) if (e?.value != null) typeAv.set(e.value, tn); } } catch { /* uten typer */ }
@@ -166,8 +174,29 @@ async function lastIfc(data: ArrayBuffer, nr: number, navn: string, forste: THRE
   for (const c of gruppe.children) c.userData.type = typeAv.get(c.userData.eid) ?? typeFraBeskrivelse(c.userData.eid) ?? "(uten type)";
   // Deler av en del uten egen form får forelderens type (f.eks. fundamentet eller veggen de bygger opp)
   for (const c of gruppe.children) { const p = c.userData.forelderLokal; if (p == null) continue; let tn = typeAv.get(p); if (!tn) { try { tn = String(api.GetLine(id, p)?.ObjectType?.value ?? "").trim(); } catch { /* ukjent */ } } if (tn) c.userData.type = tn; }
+  // Fag til filteret: NS 3451 fra klassifiseringen (delen, delen den hører til eller typen), ellers ut fra IFC-klassen
+  { const ns = nsKoder(api, id); const typeId = new Map<number, number>();
+    try { const rel = api.GetLineIDsWithType(id, WebIFC.IFCRELDEFINESBYTYPE); for (let i = 0; i < rel.size(); i++) { const l = api.GetLine(id, rel.get(i)); const t = l?.RelatingType?.value; if (t != null) for (const o of l?.RelatedObjects ?? []) if (o?.value != null) typeId.set(o.value, t); } } catch { /* uten typer */ }
+    const klasseAv = (e: number) => { try { return IFC_NAVN.get(api.GetLineType(id, e)) ?? ""; } catch { return ""; } };
+    for (const c of gruppe.children) { const e: number = c.userData.forelderLokal ?? c.userData.eid; const ty = typeId.get(e);
+      const k = ns.get(e) ?? (ty != null ? ns.get(ty) : undefined); c.userData.fag = k ? fagNavn(k[0]) : fagFraKlasse(e === c.userData.eid ? c.userData.klasse : klasseAv(e)); } }
   return { gruppe, kilde: { api, id, nr, navn, origo, etasjer, matrise } }; // lukkes når visningen lukkes
 }
+// Fagene i modellene med antall deler, i NS 3451-rekkefølge
+function lagFag(rot: THREE.Object3D): { navn: string; antall: number }[] {
+  const fag = new Map<string, Set<number>>();
+  rot.traverse((c) => { if (!(c as THREE.Mesh).isMesh || c.userData.expressID == null || !c.userData.fag) return; const x = fag.get(c.userData.fag); if (x) x.add(c.userData.expressID); else fag.set(c.userData.fag, new Set([c.userData.expressID])); });
+  return [...fag.entries()].map(([navn, x]) => ({ navn, antall: x.size })).sort((a, b) => a.navn.localeCompare(b.navn, "nb", { numeric: true }));
+}
+// Leser svaret bit for bit og melder hvor mange MB som er hentet (størrelsen er ukjent når fila kommer komprimert)
+async function lesMedFremdrift(r: Response, meld: (mb: number) => void): Promise<ArrayBuffer> {
+  if (!r.body) return r.arrayBuffer();
+  const leser = r.body.getReader(); const biter: Uint8Array[] = []; let n = 0, sist = 0;
+  for (;;) { const { done, value } = await leser.read(); if (done) break; biter.push(value); n += value.byteLength; if (n - sist > 2e6) { sist = n; meld(Math.round(n / 1e6)); } }
+  const ut = new Uint8Array(n); let o = 0; for (const b of biter) { ut.set(b, o); o += b.byteLength; }
+  return ut.buffer;
+}
+const hentInnloggetId = () => { try { const p = JSON.parse(atob(hentToken().split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); return String(p.id ?? ""); } catch { return ""; } };
 // Grupper (vegger, dekker …) med typene sine – antall deler (ikke trekant-biter), for alle modellene samlet
 function lagTyper(rot: THREE.Object3D): IfcGruppe[] {
   const tre = new Map<string, Map<string, Set<number>>>();
@@ -280,7 +309,8 @@ export default function Modell3D({ url, navn, fil, kilder, etasje, onEtasjer, on
   const onIfcRef = useRef(onIfc); onIfcRef.current = onIfc; const onValgtRef = useRef(onValgtDel); onValgtRef.current = onValgtDel;
   const [isolert, setIsolert] = useState<Set<number> | null>(null);
   // Filter (IFC): hvilke etasjer og typer som vises, og enkeltdeler som er skjult
-  const [ifcInfo, setIfcInfo] = useState<{ etasjer: IfcEtasje[]; typer: IfcGruppe[] } | null>(null);
+  const [ifcInfo, setIfcInfo] = useState<{ etasjer: IfcEtasje[]; typer: IfcGruppe[]; fag: { navn: string; antall: number }[] } | null>(null);
+  const [skjulFag, setSkjulFag] = useState<Set<string>>(new Set());
   const [skjulUnder, setSkjulUnder] = useState<Set<string>>(new Set()); const [apneGrupper, setApneGrupper] = useState<Set<string>>(new Set());
   const [visFilter, setVisFilter] = useState(false); const [skjulTyper, setSkjulTyper] = useState<Set<string>>(new Set());
   const [visEtasjer, setVisEtasjer] = useState<Set<number> | null>(null); const [skjulte, setSkjulte] = useState<Set<number>>(new Set()); const valgtEid = useRef<number | null>(null);
@@ -288,7 +318,7 @@ export default function Modell3D({ url, navn, fil, kilder, etasje, onEtasjer, on
   useEffect(() => { if (etasje === undefined) return; setVisEtasjer(etasje == null ? null : new Set([etasje])); }, [etasje, ifcInfo]);
   const ramme = useRef<HTMLDivElement>(null);
   const boks = useRef<HTMLDivElement>(null);
-  const styr = useRef<{ lengder?: () => number[]; filtrer?: (typer: Set<string>, etasjer: Set<number> | null, skjult: Set<number>, under?: Set<string>, iso?: Set<number> | null, skjulM?: Set<number>) => void; reset?: () => void; tegnEl?: () => void; vater?: () => void; gaa?: (på: boolean) => void; realistisk?: (på: boolean) => void; rutenett?: THREE.GridHelper; wire?: (på: boolean) => void; angre?: () => void; fjernAlle?: () => void; modus?: (på: boolean) => void;
+  const styr = useRef<{ lengder?: () => number[]; filtrer?: (typer: Set<string>, etasjer: Set<number> | null, skjult: Set<number>, under?: Set<string>, iso?: Set<number> | null, skjulM?: Set<number>, skjulF?: Set<string>) => void; reset?: () => void; tegnEl?: () => void; vater?: () => void; gaa?: (på: boolean) => void; realistisk?: (på: boolean) => void; rutenett?: THREE.GridHelper; wire?: (på: boolean) => void; angre?: () => void; fjernAlle?: () => void; modus?: (på: boolean) => void;
     pan?: (på: boolean) => void; bakgrunn?: (lys: boolean) => void; skygger?: (på: boolean) => void; origo?: (på: boolean) => void; styring?: (på: boolean) => void; bilde?: () => HTMLCanvasElement; snitt?: (akse: "" | "x" | "y" | "z", andel: number, snu: boolean) => void; explode?: (f: number) => void; fjernValg?: () => void; kanter?: (på: boolean) => boolean; lag?: (på: boolean) => void }>({});
   const [verktoy, setVerktoy] = useState<"orbit" | "pan">("orbit");
   const [lys, setLys] = useState(() => localStorage.getItem("modell3d_lys") === "1"); const lysRef = useRef(lys);
@@ -396,7 +426,12 @@ export default function Modell3D({ url, navn, fil, kilder, etasje, onEtasjer, on
       kamera.up.set(0, 1, 0); kamera.lookAt(kontroll.target); kontroll.update(); };
     const vaterTast = (e: KeyboardEvent) => { const m = e.target as HTMLElement | null; if (m && /INPUT|TEXTAREA|SELECT/.test(m.tagName)) return; if ((e.key === "v" || e.key === "V") && !e.ctrlKey && !e.metaKey && !e.altKey) styr.current.vater?.(); };
     window.addEventListener("keydown", vaterTast);
-    let modell: THREE.Object3D | null = null; let maks = 1; let samlet: SamletVisning | null = null;
+    let modell: THREE.Object3D | null = null; let maks = 1; let samlet: SamletVisning | null = null; let forbereder = false;
+    // Store IFC-modeller: bare delene i nærheten av strålen prøves (se SamletVisning.treff)
+    const treffAlle = (rc: THREE.Raycaster, rot: THREE.Object3D) => (samlet && rot === modell ? samlet.treff(rc, rot) : rc.intersectObject(rot, true));
+    // Etter alt brukeren gjør (klikk, taster, glidebrytere) kan noe ha endret seg: da sjekkes delene i hvert bilde en kort stund
+    const kanHaEndret = () => samlet?.endret();
+    for (const h of ["pointerup", "keyup", "input", "change"]) window.addEventListener(h, kanHaEndret, true);
 
     // ---------- Måling ----------
     const maling: Maling[] = [];
@@ -419,7 +454,7 @@ export default function Modell3D({ url, navn, fil, kilder, etasje, onEtasjer, on
       const r = renderer.domElement.getBoundingClientRect();
       const px = e.clientX - r.left, py = e.clientY - r.top;
       ray.setFromCamera(new THREE.Vector2(px / r.width * 2 - 1, -(py / r.height) * 2 + 1), kamera);
-      const treff = ray.intersectObject(modell, true).find((t) => t.object.visible); if (!treff) return null;
+      const treff = treffAlle(ray, modell).find((t) => t.object.visible); if (!treff) return null;
       const mesh = treff.object as THREE.Mesh;
       if (!treff.face || !mesh.geometry) return { p: treff.point.clone(), type: "flate" };
       mesh.updateMatrixWorld(true);
@@ -473,13 +508,13 @@ export default function Modell3D({ url, navn, fil, kilder, etasje, onEtasjer, on
     const elKlikk = (e: PointerEvent): boolean => { const lag = elRef.current; if (!lag || !modell) return false; const r0 = renderer.domElement.getBoundingClientRect();
       ray.setFromCamera(new THREE.Vector2(((e.clientX - r0.left) / r0.width) * 2 - 1, -((e.clientY - r0.top) / r0.height) * 2 + 1), kamera);
       const synlig = (o: THREE.Object3D | null) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
-      const alle = ray.intersectObject(modell, true).filter((t) => synlig(t.object) && !t.object.userData.elLinje); const t0 = alle[0];
+      const alle = treffAlle(ray, modell).filter((t) => synlig(t.object) && !t.object.userData.elLinje); const t0 = alle[0];
       if (t0?.object.userData.elId) { lag.onVelg(t0.object.userData.elId); return true; }
       if (!lag.plasser) { lag.onVelg(null); return false; } const t = alle.find((x) => !x.object.userData.elId); if (!t?.face) return true;
       const nW = t.face.normal.clone().transformDirection(t.object.matrixWorld); if (nW.dot(ray.ray.direction) > 0) nW.negate(); // mot den som ser
       const pL = modell.worldToLocal(t.point.clone()); const nL = modell.worldToLocal(t.point.clone().add(nW)).sub(pL).normalize();
       const fra = t.point.clone().addScaledVector(nW, 0.05).add(new THREE.Vector3(0, 0.05, 0)); ray.set(fra, new THREE.Vector3(0, -1, 0)); ray.far = 100;
-      const gulvT = ray.intersectObject(modell, true).find((x) => synlig(x.object) && !x.object.userData.elId && !x.object.userData.elLinje && x.face && x.face.normal.clone().transformDirection(x.object.matrixWorld).y > 0.7); ray.far = Infinity;
+      const gulvT = treffAlle(ray, modell).find((x) => synlig(x.object) && !x.object.userData.elId && !x.object.userData.elLinje && x.face && x.face.normal.clone().transformDirection(x.object.matrixWorld).y > 0.7); ray.far = Infinity;
       const gulv = gulvT ? modell.worldToLocal(gulvT.point.clone()).y : pL.y;
       lag.onPlasser({ x: pL.x, y: pL.y, z: pL.z, nx: nL.x, ny: nL.y, nz: nL.z, gulv }); return true; };
     const onUp = (e: PointerEvent) => {
@@ -537,7 +572,7 @@ export default function Modell3D({ url, navn, fil, kilder, etasje, onEtasjer, on
     const velg = async (e: PointerEvent) => {
       const r = renderer.domElement.getBoundingClientRect();
       ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), kamera);
-      const treff = ray.intersectObject(modell!, true).find((t) => t.object.visible && (!snittPlan || snittPlan.distanceToPoint(t.point) >= 0));
+      const treff = treffAlle(ray, modell!).find((t) => t.object.visible && (!snittPlan || snittPlan.distanceToPoint(t.point) >= 0));
       merkFlere([]); fjernValg();
       if (!treff) { onValgtRef.current?.(null); return; }
       const mesh = treff.object as THREE.Mesh; valgt = { mesh, mat: mesh.material }; mesh.material = merket;
@@ -570,7 +605,7 @@ export default function Modell3D({ url, navn, fil, kilder, etasje, onEtasjer, on
       const midt = new THREE.Box3().setFromObject(modell).getCenter(new THREE.Vector3()); modell.worldToLocal(midt);
       modell.traverse((c) => { if ((c as THREE.Mesh).isMesh && c !== modell) { const bc = new THREE.Box3().setFromObject(c).getCenter(new THREE.Vector3()); modell!.worldToLocal(bc); deler.push({ mesh: c, base: c.position.clone(), retning: bc.sub(midt) }); } });
     };
-    styr.current.explode = (f) => { if (!deler.length) forberedExplode(); for (const d of deler) d.mesh.position.copy(d.base).addScaledVector(d.retning, f); };
+    styr.current.explode = (f) => { samlet?.endret(); if (!deler.length) forberedExplode(); for (const d of deler) d.mesh.position.copy(d.base).addScaledVector(d.retning, f); };
     styr.current.styring = (på) => { kontroll.enabled = på; };
     styr.current.bilde = () => renderer.domElement;
     styr.current.pan = (på) => { kontroll.mouseButtons.LEFT = på ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; renderer.domElement.style.cursor = på ? "grab" : ""; };
@@ -598,7 +633,7 @@ export default function Modell3D({ url, navn, fil, kilder, etasje, onEtasjer, on
     const gaa = { paa: false, yaw: 0, pitch: 0, taster: new Set<string>(), sist: 0, dra: null as null | { x: number; y: number } };
     const rcG = new THREE.Raycaster(); rcG.layers.enableAll(); const synligKj = (o: THREE.Object3D | null) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
     const hindrer = (o: THREE.Object3D) => { const me = o as THREE.Mesh; return !!me.isMesh && synligKj(me) && me.userData.gruppe !== "Dører" && me.userData.gruppe !== "Rom (soner)"; };
-    const treffG = (fra: THREE.Vector3, ret: THREE.Vector3, langt: number) => { if (!modell) return null; rcG.set(fra, ret); rcG.far = langt; return rcG.intersectObject(modell, true).find((h) => hindrer(h.object)) ?? null; };
+    const treffG = (fra: THREE.Vector3, ret: THREE.Vector3, langt: number) => { if (!modell) return null; rcG.set(fra, ret); rcG.far = langt; return treffAlle(rcG, modell).find((h) => hindrer(h.object)) ?? null; };
     const gulvUnder = (x: number, fraY: number, z: number) => { const h = treffG(new THREE.Vector3(x, fraY, z), NED, 200 * m1); return h ? h.point.y : 0; }; // uten gulv: bakken (rutenettet)
     const fremover = () => new THREE.Vector3(-Math.sin(gaa.yaw), 0, -Math.cos(gaa.yaw));
     styr.current.gaa = (på) => { if (!modell) return; gaa.paa = på; gaa.taster.clear(); gaa.dra = null; las = null;
@@ -625,13 +660,15 @@ export default function Modell3D({ url, navn, fil, kilder, etasje, onEtasjer, on
     const seFlytt = (e: PointerEvent) => { if (!gaa.paa || !gaa.dra || !(e.buttons & 1)) return; gaa.yaw -= (e.clientX - gaa.dra.x) * 0.004; gaa.pitch = Math.max(-1.2, Math.min(1.2, gaa.pitch - (e.clientY - gaa.dra.y) * 0.004)); gaa.dra = { x: e.clientX, y: e.clientY }; };
     const seOpp = () => { gaa.dra = null; };
     const hoppTil = (e: MouseEvent) => { if (!gaa.paa || !modell) return; const rr = renderer.domElement.getBoundingClientRect(); rcG.setFromCamera(new THREE.Vector2(((e.clientX - rr.left) / rr.width) * 2 - 1, -((e.clientY - rr.top) / rr.height) * 2 + 1), kamera); rcG.far = Infinity;
-      const h = rcG.intersectObject(modell, true).find((x) => hindrer(x.object)); if (!h?.face) return; const nn = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (nn.y < 0.7) return; kamera.position.set(h.point.x, h.point.y + oye, h.point.z); };
+      const h = treffAlle(rcG, modell).find((x) => hindrer(x.object)); if (!h?.face) return; const nn = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (nn.y < 0.7) return; kamera.position.set(h.point.x, h.point.y + oye, h.point.z); };
     window.addEventListener("keydown", tastNedG); window.addEventListener("keyup", tastOppG); const tomG = () => gaa.taster.clear(); window.addEventListener("blur", tomG);
     renderer.domElement.addEventListener("pointerdown", seNed); window.addEventListener("pointermove", seFlytt); window.addEventListener("pointerup", seOpp); renderer.domElement.addEventListener("dblclick", hoppTil);
+    const kameraFor = new THREE.Matrix4(); const kameraProjFor = new THREE.Matrix4();
     const tegn = () => {
       if (stopp) return; if (gaa.paa) gaaSteg(); else kontroll.update();
       if (!gaa.paa && las && performance.now() < las.til) { kamera.position.copy(las.pos); kontroll.target.copy(las.mal); kamera.lookAt(las.mal); } else las = null;
-      samlet?.oppdater(); renderer.render(scene, kamera);
+      kamera.updateMatrixWorld(); const beveger = !kamera.matrixWorld.equals(kameraFor) || !kamera.projectionMatrix.equals(kameraProjFor); kameraFor.copy(kamera.matrixWorld); kameraProjFor.copy(kamera.projectionMatrix);
+      samlet?.oppdater(10, beveger); if (!forbereder) renderer.render(scene, kamera);
       for (const m of maling) { plasser(m.etikett, m.a.clone().add(m.b).multiplyScalar(0.5)); plasser(m.pa, m.a); plasser(m.pb, m.b); }
       if (forste) plasser(forste.el, forste.p);
       if (peker && hover.style.display !== "none") plasser(hover, peker.p);
@@ -645,9 +682,18 @@ export default function Modell3D({ url, navn, fil, kilder, etasje, onEtasjer, on
         const hent = async (k: Kilde3D, i: number): Promise<ArrayBuffer> => {
           setStatus(liste.length > 1 ? `Henter ${k.navn} (${i + 1} av ${liste.length}) …` : "Laster modellen…");
           if (k.fil) return k.fil.arrayBuffer();
-          const r = await fetch(k.url!, { headers: { Authorization: `Bearer ${hentToken()}` } });
+          // IFC: en modell som er åpnet før, ligger i nettleseren og brukes når serveren svarer at den er uendret (304)
+          const ifcFil = k.navn.toLowerCase().endsWith(".ifc"); const nokkel = `${hentInnloggetId()}|${k.url}`;
+          const lagret = ifcFil ? await hentLagret(nokkel) : null;
+          const hode: Record<string, string> = { Authorization: `Bearer ${hentToken()}` };
+          let r: Response;
+          try { r = await fetch(k.url!, { headers: lagret ? { ...hode, "If-None-Match": lagret.etag } : hode }); }
+          catch (e) { if (!lagret) throw e; r = await fetch(k.url!, { headers: hode }); }
+          if (r.status === 304 && lagret) return lagret.data;
           if (!r.ok) throw new Error(`Kunne ikke hente ${k.navn} (${r.status})`);
-          return r.arrayBuffer();
+          const data = await lesMedFremdrift(r, (mb) => setStatus(`${liste.length > 1 ? `Henter ${k.navn} (${i + 1} av ${liste.length})` : "Laster modellen"} … ${mb} MB`));
+          const etag = r.headers.get("ETag"); if (ifcFil && etag) void lagre(nokkel, etag, data);
+          return data;
         };
         let obj: THREE.Object3D;
         if (ifcListe.length && (ifcListe.length > 1 || liste.length === 1)) {
@@ -656,7 +702,8 @@ export default function Modell3D({ url, navn, fil, kilder, etasje, onEtasjer, on
           for (let i = 0; i < ifcListe.length; i++) {
             const data = await hent(ifcListe[i], i); if (stopp) return;
             setStatus(ifcListe.length > 1 ? `Leser ${ifcListe[i].navn} (${i + 1} av ${ifcListe.length}) …` : "Leser IFC-modellen…");
-            const x = await lastIfc(data, i, ifcListe[i].navn, forste); if (stopp) { try { x.kilde.api.CloseModel(x.kilde.id); } catch { /* ok */ } return; }
+            const tekst = ifcListe.length > 1 ? `Leser ${ifcListe[i].navn} (${i + 1} av ${ifcListe.length})` : "Leser IFC-modellen";
+            const x = await lastIfc(data, i, ifcListe[i].navn, forste, (a) => setStatus(`${tekst} … ${Math.round(a * 100)} %`)); if (stopp) { try { x.kilde.api.CloseModel(x.kilde.id); } catch { /* ok */ } return; }
             if (i === 0) forste = x.kilde.matrise ?? null; ifc.alle.push(x.kilde); samlet.add(x.gruppe);
           }
           ifc.v = ifc.alle[0] ?? null; obj = ifcListe.length === 1 ? samlet.children[0] : samlet; setModellNavn(ifcListe.map((k) => k.navn));
@@ -675,10 +722,10 @@ export default function Modell3D({ url, navn, fil, kilder, etasje, onEtasjer, on
         obj.position.sub(midt); obj.position.y += str.y / 2; // midtstilt og står på rutenettet
         obj.updateMatrixWorld(true); modell = obj;
         const lagSynlig = (c: THREE.Object3D) => (c.userData.lag ? visLagRef.current : c.userData.harLag ? !visLagRef.current : true); let sisteFilter: any[] | null = null;
-        styr.current.filtrer = (typer: Set<string>, etasjer: Set<number> | null, skjult: Set<number>, under?: Set<string>, iso?: Set<number> | null, skjulM?: Set<number>) => { sisteFilter = [typer, etasjer, skjult, under, iso, skjulM]; modell?.traverse((c) => { if ((c as THREE.Mesh).isMesh) c.visible = lagSynlig(c) && !typer.has(c.userData.gruppe) && !under?.has(`${c.userData.gruppe}|${c.userData.type}`) && (!etasjer || etasjer.has(c.userData.etasje)) && !skjult.has(c.userData.expressID) && (!iso || iso.has(c.userData.expressID)) && !skjulM?.has(c.userData.modell); }); };
+        styr.current.filtrer = (typer: Set<string>, etasjer: Set<number> | null, skjult: Set<number>, under?: Set<string>, iso?: Set<number> | null, skjulM?: Set<number>, skjulF?: Set<string>) => { sisteFilter = [typer, etasjer, skjult, under, iso, skjulM, skjulF]; samlet?.endret(); modell?.traverse((c) => { if ((c as THREE.Mesh).isMesh) c.visible = lagSynlig(c) && !typer.has(c.userData.gruppe) && !under?.has(`${c.userData.gruppe}|${c.userData.type}`) && (!etasjer || etasjer.has(c.userData.etasje)) && !skjult.has(c.userData.expressID) && (!iso || iso.has(c.userData.expressID)) && !skjulM?.has(c.userData.modell) && !skjulF?.has(c.userData.fag); }); };
         if (ifc.v?.etasjer) { const fler = ifc.alle.length > 1; const kort = (n: string) => n.replace(/\.ifc$/i, "").slice(0, 24);
           const etasjer = ifc.alle.flatMap((k) => (k.etasjer ?? []).map((e) => (fler ? { ...e, navn: `${e.navn} · ${kort(k.navn)}` } : e))); const typer = lagTyper(obj);
-          setIfcInfo({ etasjer, typer }); onEtasjer?.(etasjer);
+          setIfcInfo({ etasjer, typer, fag: lagFag(obj) }); onEtasjer?.(etasjer);
           // Rom (soner) er skjult fra start
           setSkjulUnder(new Set(typer.filter((g) => g.navn === "Rom (soner)").flatMap((g) => g.typer.map((t) => `${g.navn}|${t.navn}`)))); }
         maks = Math.max(str.x, str.y, str.z) || 1;
@@ -738,7 +785,14 @@ export default function Modell3D({ url, navn, fil, kilder, etasje, onEtasjer, on
         styr.current.wire = (på) => obj.traverse((c) => { const m = (c as THREE.Mesh).material as any; if (m) (Array.isArray(m) ? m : [m]).forEach((x: any) => { x.wireframe = på; }); });
         const d = (x: number) => enhet.tilMm === 1000 ? `${fmt(x, 2)}` : fmt(x);
         setMal(`${d(str.x)} × ${d(str.z)} × ${d(str.y)} ${enhet.tilMm === 1000 ? "m" : enhet.tilMm === 1 ? "mm" : "enheter"}`);
-        if (ifc.v) samlet = new SamletVisning(obj, scene); // IFC: delene tegnes sammenslått
+        if (ifc.v) {
+          // IFC: delene tegnes sammenslått. Alt slås sammen før modellen vises – å tegne titusenvis av deler hver for seg
+          // mens det pågår, gjør de første sekundene hakkete.
+          samlet = new SamletVisning(obj, scene); forbereder = true;
+          let pause = performance.now();
+          while (!samlet.erKlar() && !stopp) { samlet.oppdater(40); if (performance.now() - pause > 40) { setStatus(`Gjør klar visningen … ${Math.round(samlet.andelKlar() * 100)} %`); await new Promise((ok) => setTimeout(ok, 0)); pause = performance.now(); } }
+          forbereder = false;
+        }
         setStatus("");
       } catch (e: any) { setStatus(e?.message ?? "Kunne ikke vise modellen"); }
     })();
@@ -747,6 +801,7 @@ export default function Modell3D({ url, navn, fil, kilder, etasje, onEtasjer, on
       stopp = true; cancelAnimationFrame(raf); ro.disconnect(); kontroll.dispose(); samlet?.fjern(); samlet = null;
       window.removeEventListener("pointerup", lasNa); window.removeEventListener("pointercancel", lasNa);
       renderer.domElement.removeEventListener("pointerdown", losne); renderer.domElement.removeEventListener("wheel", losne); window.removeEventListener("keydown", vaterTast);
+      for (const h of ["pointerup", "keyup", "input", "change"]) window.removeEventListener(h, kanHaEndret, true);
       window.removeEventListener("keydown", tastNedG); window.removeEventListener("keyup", tastOppG); window.removeEventListener("blur", tomG); renderer.domElement.removeEventListener("pointerdown", seNed); window.removeEventListener("pointermove", seFlytt); window.removeEventListener("pointerup", seOpp); renderer.domElement.removeEventListener("dblclick", hoppTil);
       renderer.domElement.removeEventListener("pointermove", onMove);
       renderer.domElement.removeEventListener("pointerdown", onDown);
@@ -759,7 +814,7 @@ export default function Modell3D({ url, navn, fil, kilder, etasje, onEtasjer, on
     };
   }, [kildeNokkel]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { styr.current.filtrer?.(skjulTyper, visEtasjer, skjulte, skjulUnder, isolert, skjulModeller); }, [skjulTyper, visEtasjer, skjulte, skjulUnder, ifcInfo, isolert, skjulModeller]);
+  useEffect(() => { styr.current.filtrer?.(skjulTyper, visEtasjer, skjulte, skjulUnder, isolert, skjulModeller, skjulFag); }, [skjulTyper, visEtasjer, skjulte, skjulUnder, ifcInfo, isolert, skjulModeller, skjulFag]);
   useEffect(() => { styr.current.tegnEl?.(); }, [elektro, ifcInfo, modellNavn]); // elektro: symbolene på nytt
   // mobil (appen): menyene ligger på én linje og rulles sidelengs, i stedet for å bryte over flere linjer oppå hverandre
   const knapp: React.CSSProperties = mobil ? { fontSize: 13, padding: "6px 10px", flex: "0 0 auto", whiteSpace: "nowrap" } : { fontSize: 13, padding: "4px 10px" };
@@ -860,12 +915,17 @@ export default function Modell3D({ url, navn, fil, kilder, etasje, onEtasjer, on
       {visFilter && ifcInfo && (
         <div style={{ position: "absolute", top: 56, left: 10, bottom: mobil ? 72 : 34, width: "min(460px, 70%)", background: "rgba(255,255,255,0.97)", color: "#111", borderRadius: 10, boxShadow: "0 2px 12px rgba(0,0,0,0.3)", zIndex: 5, display: "flex", flexDirection: "column", overflow: "hidden" }}>
           <div style={{ display: "flex", alignItems: "center", padding: "10px 12px", borderBottom: "1px solid #e5e7eb" }}><b style={{ flex: 1 }}>🧩 Filter</b>
-            <button className="secondary" style={{ fontSize: 12, padding: "2px 8px" }} onClick={() => { setSkjulTyper(new Set()); setSkjulUnder(new Set()); setVisEtasjer(null); setSkjulte(new Set()); setIsolert(null); setSkjulModeller(new Set()); }}>Vis alt</button>
+            <button className="secondary" style={{ fontSize: 12, padding: "2px 8px" }} onClick={() => { setSkjulTyper(new Set()); setSkjulUnder(new Set()); setVisEtasjer(null); setSkjulte(new Set()); setIsolert(null); setSkjulModeller(new Set()); setSkjulFag(new Set()); }}>Vis alt</button>
             <button className="secondary" style={{ fontSize: 12, padding: "2px 8px", marginLeft: 6 }} onClick={() => setVisFilter(false)}>✕</button></div>
           <div style={{ overflowY: "auto", padding: "8px 12px", fontSize: 13, display: "grid", gap: 4 }}>
             {modellNavn.length > 1 && <>
               <div style={{ fontSize: 11, fontWeight: 800, color: "#6b7280", letterSpacing: 0.4, marginTop: 2 }}>MODELLER</div>
               {modellNavn.map((n, i) => <label key={i} style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" style={{ width: "auto" }} checked={!skjulModeller.has(i)} onChange={(x) => setSkjulModeller((s) => { const m = new Set(s); if (x.target.checked) m.delete(i); else m.add(i); return m; })} /><span style={{ flex: 1, wordBreak: "break-word" }}>{n}</span></label>)}
+              <div style={{ height: 8 }} />
+            </>}
+            {ifcInfo.fag.length > 1 && <>
+              <div style={{ fontSize: 11, fontWeight: 800, color: "#6b7280", letterSpacing: 0.4, marginTop: 2 }}>FAG</div>
+              {ifcInfo.fag.map((f) => <label key={f.navn} style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" style={{ width: "auto" }} checked={!skjulFag.has(f.navn)} onChange={(x) => setSkjulFag((s) => { const m = new Set(s); if (x.target.checked) m.delete(f.navn); else m.add(f.navn); return m; })} /><span style={{ flex: 1 }}>{f.navn}</span><span style={{ color: "#9ca3af", fontSize: 11 }}>{f.antall}</span></label>)}
               <div style={{ height: 8 }} />
             </>}
             <div style={{ fontSize: 11, fontWeight: 800, color: "#6b7280", letterSpacing: 0.4, marginTop: 2 }}>ETASJER</div>
@@ -926,7 +986,7 @@ export default function Modell3D({ url, navn, fil, kilder, etasje, onEtasjer, on
 // Mål fra 3D-viseren til kalkylen: summen av målene (eller én post per mål) som løpemeter under «Mål fra 3D-modellen»
 function MalTilKalkyle({ lengder, lukk }: { lengder: number[]; lukk: () => void }) {
   const [liste, setListe] = useState<{ id: string; navn: string }[] | null>(null); const [valgt, setValgt] = useState(""); const [tekst, setTekst] = useState("Møne"); const [hver, setHver] = useState(false); const [jobber, setJobber] = useState(false);
-  useEffect(() => { api("/kalkyle/mine").then((r) => (r.ok ? r.json() : [])).then((x) => { setListe(x); if (x[0]) setValgt(x[0].id); }).catch(() => setListe([])); }, []);
+  useEffect(() => { api("/kalkyle/mine").then((r) => (r.ok ? r.json() : [])).then((x) => { setListe(x); if (x[0]) setValgt((v) => v || x[0].id); }).catch(() => setListe([])); }, []);
   const sum = lengder.reduce((a, x) => a + x, 0); const m3 = (n: number) => Math.round(n * 1000) / 1000; const vis = (n: number) => n.toLocaleString("nb-NO", { maximumFractionDigits: 2 });
   const legg = async () => { if (!valgt || !tekst.trim()) return; setJobber(true); try {
     const r = await api(`/kalkyle/${valgt}`); if (!r.ok) { alert("Fant ikke kalkylen"); return; } const k = await r.json(); const poster = [...k.data.poster];
