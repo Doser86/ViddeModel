@@ -5,6 +5,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as WebIFC from "web-ifc";
 import { api } from "../api";
+import { fagFor } from "../kalkyleMotor";
 import { GID, erLinear, dimTekst, type IfcTilgang } from "./Modell3D";
 import Kontroll from "./Kontroll";
 import { fagFraKlasse, fagNavn, modellfagFra, nsKoder } from "./ifcFag";
@@ -624,6 +625,7 @@ export function SendAlle({ tre, aktive, kilde, lukk, nyKalkyle, ferdig }: { tre:
               kilde3d: { modell: kilde, ...(aktivBygg ? { byggId: aktivBygg } : {}), utvalg: x.et && deler.length > 1 ? [...utvalg, { felt: "Etasje", nokkel: "etasje", verdi: x.et }] : utvalg, mengdeFelt: m.k, mengdeNavn: { _areal: "Areal", _lengde: "Lengde", _volum: "Volum", _antall: "Antall", _vekt: "Vekt" }[m.k] ?? m.k, mengde: m.v, hentet: na } });
             if (!b.glass) for (const t of tilleggVegg(x.el, lagL)) { n++; nye.push({ id: ny(), niva, gruppe: false, kode: kodeAv(b.verdier[aktive.indexOf("bygningsdel")] ?? "") || kode, tekst: `${tekstP} – ${t.tekst.charAt(0).toLowerCase()}${t.tekst.slice(1)}`, enhet: t.enhet, mengde: t.mengde, merknad: t.merknad, svinn: 0, timerPerEnhet: 0, materiellPerEnhet: 0, uePerEnhet: 0, utstyrPerEnhet: 0, sone: x.et ?? null }); } }
         }
+        for (const q of nye) if (!q.gruppe && !q.fag) q.fag = fagFor({ tekst: q.tekst }, q.kode || kode); // samme regler som kalkylen bruker; kan rettes på posten
         let j = gi + 1; while (j < poster.length && poster[j].niva > poster[gi].niva) j++; poster.splice(j, 0, ...nye);
       }
       // Varsling: poster som mangler riktig mengde i modellen, og mengder vi har regnet ut selv – ingenting skjer i det stille
@@ -678,7 +680,7 @@ function TilKalkyle({ node, aktive, kilde, summer, lukk }: { node: Node; aktive:
       const utvalg = aktive.slice(0, node.niva + 1).map((f, i) => ({ felt: feltTittel(f), nokkel: f, verdi: node.verdier[i] }));
       const mengdeAv = (el: typeof node.el) => (v.k === "_antall" ? el.length : el.reduce((n, e) => n + (tallAv(e, v.k) ?? 0), 0));
       const lag = (tk: string, sone: string | null, ekstra: { felt: string; nokkel: string; verdi: string }[], m: number) => ({ id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 5), niva: 1, gruppe: false, kode, tekst: tk, enhet,
-        mengde: Math.round(m * 1000) / 1000, svinn: 0, timerPerEnhet: 0, materiellPerEnhet: 0, uePerEnhet: 0, utstyrPerEnhet: 0, sone,
+        mengde: Math.round(m * 1000) / 1000, svinn: 0, timerPerEnhet: 0, materiellPerEnhet: 0, uePerEnhet: 0, utstyrPerEnhet: 0, sone, fag: fagFor({ tekst: tk }, kode),
         kilde3d: { modell: kilde, ...(aktivBygg ? { byggId: aktivBygg } : {}), utvalg: [...utvalg, ...ekstra], mengdeFelt: v.k, mengdeNavn: v.t, mengde: m, hentet: na } });
       const poster = perEtasje && etasjer.length > 1
         ? etasjer.map((et) => lag(`${tekst} – ${et}`, et, [{ felt: "Etasje", nokkel: "etasje", verdi: et }], mengdeAv(node.el.filter((e) => (e.etasje || "(uten etasje)") === et))))
@@ -913,12 +915,16 @@ let aktivFil: File | null = null; // eller fila fra maskinen – lastes opp og l
 // Kalkylen husker modellen den er laget fra: prosjektmodellen, eller fila (lastes opp første gang, eller når den er en annen)
 export async function knyttModell(kalkyleId: string, navn: string): Promise<string> {
   try {
-    if (aktivBygg) { const r = await api(`/kalkyle-modell/${kalkyleId}/prosjekt`, { method: "PUT", body: JSON.stringify({ byggId: aktivBygg, navn }) }); return r.ok ? "" : "Modellen ble ikke knyttet til kalkylen."; }
+    if (aktivBygg) { const r = await api(`/kalkyle-modell/${kalkyleId}/prosjekt`, { method: "PUT", body: JSON.stringify({ byggId: aktivBygg, navn }) });
+      if (r.ok) return ""; const x = await r.json().catch(() => ({})); return `Modellen ble ikke knyttet til kalkylen (${r.status}${x?.feil ? `: ${x.feil}` : ""}).`; }
     if (aktivFil) { const i = await api(`/kalkyle-modell/${kalkyleId}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
       if (i?.fil && i.navn === aktivFil.name && Number(i.storrelse) === aktivFil.size) return "";
-      const r = await api(`/kalkyle-modell/${kalkyleId}/fil`, { method: "PUT", headers: { "Content-Type": "application/octet-stream", "x-filnavn": encodeURIComponent(aktivFil.name) }, body: aktivFil });
-      const x = r.ok ? null : await r.json().catch(() => ({})); return r.ok ? "" : `Modellfila ble ikke lagret med kalkylen${x?.feil ? `: ${x.feil}` : ""}. Velg den med «📂 Fil» i kalkylen.`; }
-  } catch { return "Modellen ble ikke knyttet til kalkylen."; }
+      // Sendes komprimert (IFC er tekst, blir ca. 1/6): store modeller går fortere og under grensen på 100 MB per forespørsel hos Cloudflare
+      const gz = typeof CompressionStream !== "undefined";
+      const kropp = gz ? await new Response(aktivFil.stream().pipeThrough(new CompressionStream("gzip"))).blob() : aktivFil;
+      const r = await api(`/kalkyle-modell/${kalkyleId}/fil`, { method: "PUT", headers: { "Content-Type": "application/octet-stream", "x-filnavn": encodeURIComponent(aktivFil.name), ...(gz ? { "x-komprimert": "gzip" } : {}) }, body: kropp });
+      const x = r.ok ? null : await r.json().catch(() => ({})); return r.ok ? "" : `Modellfila ble ikke lagret med kalkylen (${r.status}${x?.feil ? `: ${x.feil}` : ""}). Velg den med «📂 Fil» i kalkylen.`; }
+  } catch (e) { return `Modellen ble ikke knyttet til kalkylen (ingen kontakt med serveren${e instanceof Error && e.message ? `: ${e.message}` : ""}).`; }
   return "";
 }
 // Brukes av «Ny kalkyle fra IFC-fil»: modellen som sendes, og grupperingstreet (som i Mengder, sortert etter navn)
