@@ -104,3 +104,29 @@ jobs:
         run: |
           ls -la fp
           gh release upload "v${{ needs.flatpak.outputs.ver }}" fp/*.flatpak --clobber -R "${{ github.repository }}"
+
+  # Peker nedlastingsknappene i README på filene i den nye utgivelsen.
+  readme:
+    needs: [publish, flatpak-publiser]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Oppdater lenkene
+        run: |
+          V=$(node -p "require('./package.json').version")
+          python3 - "$V" <<'PY'
+          import re, sys
+          v = sys.argv[1]; s = open("README.md", encoding="utf-8").read()
+          s = re.sub(r"releases/download/v([0-9.]+)/[^\"\s)]+", lambda m: m.group(0).replace(m.group(1), v), s)
+          open("README.md", "w", encoding="utf-8").write(s)
+          PY
+          if git diff --quiet; then echo "README er allerede oppdatert."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "README: nedlasting for v$V"
+          git pull --rebase origin main && git push origin HEAD:main
