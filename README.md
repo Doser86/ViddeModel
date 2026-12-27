@@ -12,6 +12,6 @@
 
 Part of the Vidde apps (ViddeMail, ViddePDF, ViddePlanner). Free to use. (Formerly called NordModel.)
 
-**Download:** [latest release](https://github.com/Doser86/ViddeModel/releases/latest) · **Website:** [doser86.github.io/ViddeModel](https://doser86.github.io/ViddeModel/)
+**Download:** [latest release](https://github.com/Doser86/ViddeModel/releases/latest) – Linux: `.deb` (Ubuntu, Debian, Zorin, Mint), `.rpm` (Fedora), `.flatpak` (Bazzite, Fedora Atomic – recommended) or `.AppImage` · **Website:** [doser86.github.io/ViddeModel](https://doser86.github.io/ViddeModel/)
 
 Developed by Høve Automasjon & Design. MIT License.
