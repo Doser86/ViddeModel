@@ -66,6 +66,8 @@ jobs:
   # Flatpak (foretrukket på Bazzite/Fedora Atomic): samme program som .deb/.rpm/AppImage, bygget fra linux-unpacked.
   flatpak:
     needs: publish
+    # Trenger bare Linux-filene: kjør selv om Mac-køen hos GitHub feiler.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-25.08
@@ -88,6 +90,7 @@ jobs:
           upload-artifact: true
   flatpak-publiser:
     needs: flatpak
+    if: ${{ !cancelled() && needs.flatpak.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
